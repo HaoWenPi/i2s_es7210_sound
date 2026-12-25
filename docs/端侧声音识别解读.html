@@ -1,0 +1,1857 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark light">
+<title>端侧声音识别 · 交互式代码解读 | i2s_es7210_sound</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #08111f;
+  --bg-elev: #0e1a2e;
+  --surface: #12213a;
+  --surface-2: #182a46;
+  --surface-3: #203555;
+  --line: #2c4365;
+  --line-strong: #4b6b95;
+  --text: #eef4ff;
+  --muted: #b4c2d8;
+  --subtle: #93a5c0;
+  --cyan: #4de3d1;
+  --cyan-soft: rgba(77, 227, 209, 0.14);
+  --blue: #78b4ff;
+  --blue-soft: rgba(120, 180, 255, 0.15);
+  --amber: #f6c85f;
+  --amber-soft: rgba(246, 200, 95, 0.14);
+  --rose: #ff8fa3;
+  --rose-soft: rgba(255, 143, 163, 0.14);
+  --green: #6ee7a8;
+  --green-soft: rgba(110, 231, 168, 0.14);
+  --violet: #c4b5fd;
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.32);
+  --radius: 18px;
+  --radius-sm: 11px;
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f2f6fc;
+  --bg-elev: #e9f0fa;
+  --surface: #ffffff;
+  --surface-2: #f4f7fc;
+  --surface-3: #e6eef9;
+  --line: #c9d6e8;
+  --line-strong: #8fa7c8;
+  --text: #10213b;
+  --muted: #3e5473;
+  --subtle: #536b8b;
+  --cyan: #007d70;
+  --cyan-soft: rgba(0, 125, 112, 0.11);
+  --blue: #155ec2;
+  --blue-soft: rgba(21, 94, 194, 0.1);
+  --amber: #8b5a00;
+  --amber-soft: rgba(180, 118, 0, 0.13);
+  --rose: #b42346;
+  --rose-soft: rgba(180, 35, 70, 0.1);
+  --green: #047857;
+  --green-soft: rgba(4, 120, 87, 0.11);
+  --violet: #6941c6;
+  --shadow: 0 14px 36px rgba(15, 35, 65, 0.1);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+body {
+  margin: 0;
+  background:
+    radial-gradient(1000px 460px at 10% -5%, rgba(77,227,209,.10) 0%, transparent 60%),
+    radial-gradient(900px 420px at 95% 0%, rgba(120,180,255,.12) 0%, transparent 60%),
+    var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  line-height: 1.75;
+  font-size: 15.5px;
+}
+a { color: var(--cyan); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 1px 6px;
+  color: var(--text);
+  word-break: break-word;
+}
+button { font-family: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+.topbar {
+  position: sticky; top: 0; z-index: 50;
+  backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-inner {
+  max-width: 1240px; margin: 0 auto; padding: 10px 20px;
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+}
+.brand { font-weight: 700; font-size: 15px; letter-spacing: .3px; color: var(--text); white-space: nowrap; }
+.brand span { color: var(--cyan); }
+.topnav { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; }
+.topnav a {
+  color: var(--muted); font-size: 13px; padding: 5px 10px; border-radius: 8px;
+}
+.topnav a:hover { color: var(--text); background: var(--surface-2); text-decoration: none; }
+.btn {
+  background: var(--surface-2); color: var(--text);
+  border: 1px solid var(--line-strong); border-radius: 9px;
+  padding: 7px 13px; font-size: 13px; line-height: 1.4;
+  transition: background .15s, border-color .15s, transform .1s;
+}
+.btn:hover { background: var(--surface-3); border-color: var(--cyan); }
+.btn:active { transform: translateY(1px); }
+.btn-primary { background: var(--cyan); color: #06231f; border-color: var(--cyan); font-weight: 700; }
+:root[data-theme="light"] .btn-primary { color: #ffffff; background: #007d70; border-color: #007d70; }
+.btn-ghost { background: transparent; border-color: var(--line); }
+.btn-sm { padding: 4px 10px; font-size: 12px; border-radius: 7px; }
+.btn-active { border-color: var(--cyan); background: var(--cyan-soft); color: var(--cyan); }
+
+.wrap { max-width: 1240px; margin: 0 auto; padding: 28px 20px 90px; }
+.hero {
+  position: relative; overflow: hidden;
+  border-radius: 24px; padding: 36px 34px 30px;
+  background: linear-gradient(135deg, rgba(77,227,209,.16) 0%, rgba(120,180,255,.14) 50%, rgba(196,181,253,.12) 100%), var(--surface);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow);
+}
+.eyebrow { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--cyan); font-weight: 700; margin-bottom: 10px; }
+.hero h1 { margin: 0 0 12px; font-size: clamp(25px, 3.4vw, 38px); line-height: 1.25; letter-spacing: .5px; }
+.hero-lead { max-width: 920px; margin: 0; color: var(--muted); font-size: 16px; }
+.hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--line-strong); background: var(--bg-elev);
+  color: var(--muted); border-radius: 999px; padding: 3px 11px; font-size: 12.5px;
+}
+.pill code { background: transparent; border: none; padding: 0; color: var(--cyan); }
+
+.sell-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 24px; }
+.sell-card {
+  text-align: left; background: var(--bg-elev); border: 1px solid var(--line);
+  border-radius: 15px; padding: 16px 16px 14px; color: var(--text);
+  transition: border-color .18s, transform .18s, background .18s;
+}
+.sell-card:hover { border-color: var(--cyan); transform: translateY(-3px); background: var(--surface-2); }
+.sell-card .num { font-family: var(--font-mono); font-size: 12px; color: var(--cyan); font-weight: 700; }
+.sell-card h3 { margin: 6px 0 6px; font-size: 15.5px; line-height: 1.45; }
+.sell-card p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+
+.callout {
+  margin-top: 18px; border-radius: 14px; padding: 14px 18px;
+  border: 1px solid rgba(246,200,95,.45); background: var(--amber-soft);
+  font-size: 14px;
+}
+.callout strong { color: var(--amber); }
+.callout-info { border-color: rgba(120,180,255,.4); background: var(--blue-soft); }
+.callout-info strong { color: var(--blue); }
+
+section.block { margin-top: 40px; }
+.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.sec-head h2 { margin: 0; font-size: 24px; letter-spacing: .3px; display: flex; align-items: center; gap: 10px; }
+.sec-head h2::before { content: ""; width: 5px; height: 24px; border-radius: 3px; background: linear-gradient(var(--cyan), var(--blue)); display: inline-block; }
+.sec-head .sub { color: var(--muted); font-size: 13.5px; }
+
+.card {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 22px 24px; box-shadow: var(--shadow);
+}
+.card + .card { margin-top: 18px; }
+.card h3 { margin: 0 0 12px; font-size: 17.5px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.split-7-5 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; align-items: start; }
+@media (max-width: 980px) {
+  .sell-grid { grid-template-columns: repeat(2, 1fr); }
+  .split-7-5, .grid-2, .grid-3 { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .sell-grid { grid-template-columns: 1fr; }
+  .hero { padding: 24px 20px; }
+  .card { padding: 18px 16px; }
+}
+
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center; }
+.chip {
+  background: var(--surface-2); color: var(--muted); border: 1px solid var(--line);
+  border-radius: 999px; padding: 5px 13px; font-size: 13px;
+}
+.chip[aria-pressed="true"], .chip.active { background: var(--cyan-soft); border-color: var(--cyan); color: var(--cyan); font-weight: 600; }
+
+.pipe-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.pipe-node {
+  position: relative; text-align: left; padding: 13px 13px 12px;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px;
+  color: var(--text); min-height: 106px; transition: border-color .15s, background .15s;
+}
+.pipe-node:hover { border-color: var(--line-strong); background: var(--surface-3); }
+.pipe-node[aria-pressed="true"] { border-color: var(--cyan); background: var(--cyan-soft); box-shadow: 0 0 0 1px var(--cyan) inset; }
+.pipe-node.is-dim { opacity: .35; }
+.pipe-node.is-related { border-color: rgba(77,227,209,.5); }
+.pipe-node .p-tag { font-family: var(--font-mono); font-size: 10.5px; color: var(--cyan); letter-spacing: .4px; }
+.pipe-node .p-title { display: block; font-weight: 700; font-size: 14px; margin: 4px 0 3px; line-height: 1.35; }
+.pipe-node .p-sub { display: block; font-size: 12px; color: var(--muted); line-height: 1.45; }
+@media (max-width: 980px) { .pipe-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 700px) { .pipe-grid { grid-template-columns: repeat(2, 1fr); } }
+
+.inspector { position: sticky; top: 74px; }
+.kv-list { margin: 0; padding: 0; list-style: none; }
+.kv-list li { padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 13.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 10px; }
+.kv-list li:last-child { border-bottom: none; }
+.kv-list li b { color: var(--text); font-weight: 600; text-align: right; }
+.path-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 12px; }
+.path-row:last-child { border-bottom: none; }
+.rel-btns { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
+.rel-btns button { font-size: 12px; padding: 4px 9px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--line); color: var(--blue); }
+
+table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.tbl th, table.tbl td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.tbl th { color: var(--subtle); font-weight: 600; font-size: 12px; background: var(--surface-2); position: sticky; top: 0; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.badge-ok { background: var(--green-soft); color: var(--green); }
+.badge-warn { background: var(--amber-soft); color: var(--amber); }
+.badge-rose { background: var(--rose-soft); color: var(--rose); }
+.badge-cyan { background: var(--cyan-soft); color: var(--cyan); }
+
+pre.pre {
+  background: #0a1324; color: #dbeafe; border: 1px solid var(--line);
+  border-radius: 11px; padding: 13px 15px; overflow-x: auto;
+  font-family: var(--font-mono); font-size: 12.5px; line-height: 1.65; margin: 10px 0 0;
+}
+:root[data-theme="light"] pre.pre { background: #0f1d33; color: #e2e8f0; }
+
+.control-row { margin: 13px 0; }
+.control-row label { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--muted); margin-bottom: 4px; gap: 10px; }
+.control-row label output, .control-row label b { color: var(--text); font-family: var(--font-mono); }
+input[type="range"] { width: 100%; accent-color: var(--cyan); }
+.check-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 10px 0; font-size: 13.5px; color: var(--muted); }
+.check-row label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.check-row input { accent-color: var(--cyan); }
+
+.stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+.stat-box { background: var(--surface-2); border: 1px solid var(--line); border-radius: 11px; padding: 11px 12px; }
+.stat-box .s-label { font-size: 11.5px; color: var(--subtle); }
+.stat-box .s-val { font-family: var(--font-mono); font-size: 20px; font-weight: 700; color: var(--cyan); margin-top: 2px; }
+.stat-box .s-note { font-size: 11px; color: var(--subtle); line-height: 1.4; }
+@media (max-width: 700px) { .stat-grid { grid-template-columns: repeat(2, 1fr); } }
+
+.big-state {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  border-radius: 14px; padding: 16px 18px; margin: 12px 0;
+  border: 1px solid var(--line-strong); background: var(--surface-2);
+}
+.big-state.is-bird { border-color: var(--green); background: var(--green-soft); }
+.big-state.is-noise { border-color: var(--line-strong); }
+.big-state .st-main { font-size: 20px; font-weight: 800; letter-spacing: .5px; }
+.big-state.is-bird .st-main { color: var(--green); }
+.big-state .st-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+.gate-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin: 10px 0; }
+.gate-item { padding: 7px 10px; border-radius: 8px; font-size: 12.5px; border: 1px solid var(--line); background: var(--surface-2); display: flex; justify-content: space-between; gap: 8px; }
+.gate-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.gate-item.pass { border-color: rgba(110,231,168,.4); background: var(--green-soft); }
+.gate-item.fail { border-color: rgba(255,143,163,.35); background: var(--rose-soft); }
+
+.ring-viz { width: 86px; height: 86px; flex: none; }
+.ring-viz circle.led { transition: fill .2s, filter .2s; }
+
+canvas.plot { width: 100%; height: 300px; display: block; background: var(--bg-elev); border: 1px solid var(--line); border-radius: 12px; }
+canvas.plot-tall { width: 100%; height: 340px; display: block; background: var(--bg-elev); border: 1px solid var(--line); border-radius: 12px; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.swatch { width: 16px; height: 3px; border-radius: 2px; display: inline-block; }
+.swatch.dot { height: 7px; width: 7px; border-radius: 50%; }
+
+.mfcc-flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }
+.mfcc-step { text-align: left; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 11px; color: var(--text); }
+.mfcc-step[aria-pressed="true"] { border-color: var(--cyan); background: var(--cyan-soft); }
+.mfcc-step b { display: block; font-size: 13px; color: var(--cyan); }
+.mfcc-step span { font-size: 11.5px; color: var(--muted); line-height: 1.4; display: block; margin-top: 3px; }
+@media (max-width: 760px) { .mfcc-flow { grid-template-columns: repeat(2, 1fr); } }
+
+.mem-bars { margin-top: 10px; }
+.mem-row { display: grid; grid-template-columns: 190px 1fr 95px; gap: 10px; align-items: center; font-size: 12.5px; margin: 8px 0; color: var(--muted); }
+.mem-track { height: 14px; background: var(--surface-2); border-radius: 99px; overflow: hidden; border: 1px solid var(--line); }
+.mem-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--blue)); border-radius: 99px; }
+
+.footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--subtle); font-size: 13px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+.toast {
+  position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px);
+  background: var(--cyan); color: #04211d; font-weight: 700; font-size: 13px;
+  padding: 9px 18px; border-radius: 999px; opacity: 0; pointer-events: none;
+  transition: opacity .2s, transform .2s; z-index: 100; box-shadow: var(--shadow);
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+:root[data-theme="light"] .toast { background: #007d70; color: #fff; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">端侧声音识别 <span>· 代码级交互解读</span></div>
+    <nav class="topnav" aria-label="页面导航">
+      <a href="#overview">总览</a>
+      <a href="#pipeline">交互链路图</a>
+      <a href="#lab-model">模型与离线</a>
+      <a href="#lab-fir">FIR 与混叠</a>
+      <a href="#lab-agc">选麦与 AGC</a>
+      <a href="#lab-decision">状态机模拟器</a>
+      <a href="#facts">话术对照</a>
+    </nav>
+    <a class="btn btn-sm btn-ghost" href="./端侧声音识别解读.md">Markdown 原文</a>
+    <button type="button" class="btn btn-sm" id="theme-toggle" aria-label="切换深浅色主题">浅色模式</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero" id="overview">
+    <div class="eyebrow">i2s_es7210_sound · APP_MODE_SOUND_CLASSIFY · 源码逐行核实</div>
+    <h1>端侧鸟叫识别：从 48kHz 四麦声波到「不乱报」灯环全亮</h1>
+    <p class="hero-lead">
+      这组硬件上用不到 10KB 的 Edge Impulse INT8 模型做核心，外围包了一套非常务实的信号处理与防误报链：
+      <strong>先滤波再抽取</strong>保证输入干净，<strong>回差选麦 + 限幅 AGC</strong>救回远距离弱鸟叫，
+      最后靠<strong>静音门控 + EMA 平滑 + 连续 2 窗状态机</strong>压住误报。整体取向很明确：<strong>宁可慢几秒确认，也不要风吹草动就乱亮灯</strong>。
+    </p>
+    <div class="hero-meta">
+      <span class="pill">基线 <code>092a748</code></span>
+      <span class="pill">推理 <code>TFLite Micro INT8 · 1D CNN</code></span>
+      <span class="pill">特征 <code>MFCC 13×99 = 1287</code></span>
+      <span class="pill">窗口 <code>32000 点 = 2.0s（无重叠）</code></span>
+      <span class="pill">任务 <code>Core1 采集 / Core0 推理</code></span>
+    </div>
+
+    <div class="sell-grid">
+      <button type="button" class="sell-card" data-goto="#lab-model">
+        <span class="num">01 · EDGE IMPULSE</span>
+        <h3>板端 INT8 量化推理，不依赖网络</h3>
+        <p>MFCC + 1D CNN 在片内完成；家麻雀与红领绿鹦鹉两类鸟概率相加合并为 bird 置信度。Wi-Fi 只负责网页看结果。</p>
+      </button>
+      <button type="button" class="sell-card" data-goto="#lab-fir">
+        <span class="num">02 · ANTI-ALIASING</span>
+        <h3>12 阶 FIR → 48k 抽成 16k</h3>
+        <p>Hamming-sinc 低通（fc≈8kHz）持续维护滤波历史，每满 3 点出 1 点。不是裸丢弃样本，但 12 阶也不是砖墙。</p>
+      </button>
+      <button type="button" class="sell-card" data-goto="#lab-agc">
+        <span class="num">03 · CHANNEL + AGC</span>
+        <h3>最强通道选通 + 限幅 AGC</h3>
+        <p>1.35× 回差防切麦抖动，每个 2 秒窗口开头选一次。目标 RMS 0.045，增益夹在 0.70~6.00 倍并做 EMA 平滑。</p>
+      </button>
+      <button type="button" class="sell-card" data-goto="#lab-decision">
+        <span class="num">04 · DECISION GUARD</span>
+        <h3>平滑 + 静音门控 + 状态机</h3>
+        <p>静音跳过推理；α=0.55 平滑；进入需 4 条件同时满足且连续 2 窗；退出分 1 窗强噪声快退与 2 窗慢退。</p>
+      </button>
+    </div>
+
+    <div class="callout" id="mode-callout">
+      <strong>运行前提（最容易踩的坑）：</strong>当前仓库 <code>main/app_mode.h:18</code> 默认是
+      <code>#define APP_MODE APP_MODE_SOUND_LOCALIZATION</code>（=1，声源定位模式）。定位模式<strong>不会编译运行</strong> Edge Impulse 推理和鸟叫决策。
+      要启用本文链路，需改成 <code>#define APP_MODE APP_MODE_SOUND_CLASSIFY</code>（=2）后重新编译烧录。切换后分类模式下灯环全亮、网页无罗盘。
+    </div>
+  </section>
+
+  <!-- 时序与窗口账本 -->
+  <section class="block" id="timing">
+    <div class="sec-head">
+      <h2>先看时序：2 秒无重叠窗口 + 单缓冲串行</h2>
+      <span class="sub">出处：<code>main/main.c:185, 782-847, 1054-1106</code></span>
+    </div>
+    <div class="card">
+      <p style="margin-top:0;color:var(--muted);font-size:14px">
+        模型一次要吃 <code>32000</code> 个 16kHz 点（2.0 秒），而固件只分配了 <code>EI_BUFFER_COUNT = 1</code> 块缓冲。
+        <code>audio_task</code>（Core 1）填满一块就交给 <code>inference_task</code>（Core 0）推理，必须等推理完成、缓冲归还后才能开始填下一块。
+        拖动下面「单次模型推理耗时」滑块，看窗口步进周期和「连续 2 窗确认」所需的最早时间怎么变。
+      </p>
+      <div class="control-row" style="max-width:560px">
+        <label for="sim-inf-ms">单次推理耗时（含 MFCC + NN，可调 50~1800ms）<output id="sim-inf-ms-out">180 ms</output></label>
+        <input type="range" id="sim-inf-ms" min="50" max="1800" step="10" value="180">
+      </div>
+      <canvas id="timing-canvas" class="plot" aria-label="双核窗口填充与推理时序图"></canvas>
+      <div class="legend">
+        <span><i class="swatch" style="background:var(--blue)"></i>Core 1：采集 + 选麦 + AGC + FIR 填缓冲（2.0s）</span>
+        <span><i class="swatch" style="background:var(--cyan)"></i>Core 0：推理或静音跳过（滑块设定）</span>
+        <span><i class="swatch" style="background:var(--amber)"></i>缓冲归还 + vTaskDelay(1 tick = 10ms)</span>
+      </div>
+      <div class="stat-grid" id="timing-stats">
+        <div class="stat-box"><div class="s-label">窗口步进周期（stride）</div><div class="s-val" id="t-stride">2.190 s</div><div class="s-note">2.0s 采集 + 推理 + 10ms tick</div></div>
+        <div class="stat-box"><div class="s-label">第 2 个窗口出结果时刻</div><div class="s-val" id="t-second">4.37 s</div><div class="s-note">从全新开始填第 1 窗算起</div></div>
+        <div class="stat-box"><div class="s-label">最坏情况首次确认延迟</div><div class="s-val" id="t-worst">~6.56 s</div><div class="s-note">刚错过一个正在采集的旧窗口时</div></div>
+        <div class="stat-box"><div class="s-label">单块 EI 缓冲内存</div><div class="s-val">62.5 KiB</div><div class="s-note">32000 × int16 = 64000 B，无重叠</div></div>
+      </div>
+      <div class="callout" style="margin-top:10px">
+        <strong>工程含义：</strong>短促一声「啾」若跨在窗口边界被切成两半，或平均到 2 秒里导致 <code>raw_bird &lt; 0.85</code>，状态机不会触发。
+        这套设计专门识别<strong>持续鸣叫</strong>，不是毫秒级脉冲触发器。
+      </div>
+    </div>
+  </section>
+
+  <!-- 交互链路图 -->
+  <section class="block" id="pipeline">
+    <div class="sec-head">
+      <h2>端到端交互链路图（点击节点看代码与原理）</h2>
+      <span class="sub">12 个环节 · 全部参数直接摘自源码</span>
+    </div>
+    <div class="card">
+      <div class="chip-row" id="pipe-filters" role="group" aria-label="链路环节筛选">
+        <button type="button" class="chip" data-pfilter="all" aria-pressed="true">全部环节</button>
+        <button type="button" class="chip" data-pfilter="in" aria-pressed="false">采集与选通</button>
+        <button type="button" class="chip" data-pfilter="dsp" aria-pressed="false">AGC / FIR / 缓冲</button>
+        <button type="button" class="chip" data-pfilter="ai" aria-pressed="false">特征与 INT8 模型</button>
+        <button type="button" class="chip" data-pfilter="out" aria-pressed="false">决策与输出</button>
+      </div>
+      <div class="split-7-5">
+        <div class="pipe-grid" id="pipe-grid"></div>
+        <aside class="card inspector" id="pipe-inspector" style="background:var(--bg-elev)" aria-live="polite">
+          <span class="badge badge-cyan" id="insp-tag">DSP · 12 阶 FIR</span>
+          <h3 id="insp-title" style="margin-top:8px">抗混叠 FIR + 3:1 抽取</h3>
+          <p id="insp-summary" style="font-size:14px;color:var(--muted);margin:0 0 10px"></p>
+          <ul class="kv-list" id="insp-params"></ul>
+          <h4 style="margin:16px 0 6px;font-size:14px">设计细节与边界</h4>
+          <ul id="insp-notes" style="margin:0;padding-left:18px;font-size:13px;color:var(--muted)"></ul>
+          <h4 style="margin:16px 0 4px;font-size:14px">源码位置</h4>
+          <div id="insp-paths"></div>
+          <div style="display:flex;gap:8px;margin-top:14px">
+            <button type="button" class="btn btn-sm" id="insp-prev">← 上一环节</button>
+            <button type="button" class="btn btn-sm" id="insp-next">下一环节 →</button>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- 模型与离线 -->
+  <section class="block" id="lab-model">
+    <div class="sec-head">
+      <h2>01 · Edge Impulse 训练 + INT8 模型，离线推理</h2>
+      <span class="sub">出处：<code>ei_inference.cpp</code>、<code>model_variables.h</code></span>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>3 类模型如何聚合成「鸟 vs 噪声」</h3>
+        <p style="font-size:13.5px;color:var(--muted);margin-top:0">
+          模型标签不是简单的 bird/noise，而是 <code>housesparrow</code>、<code>roseringedparakeet</code>、<code>noise</code> 三类。
+          下面三个滑块模拟三类 softmax 概率（自动保持总和 = 100%），看右侧聚合结果。
+        </p>
+        <div class="control-row">
+          <label for="lbl-sparrow">家麻雀 housesparrow <b id="lbl-sparrow-out">45%</b></label>
+          <input type="range" id="lbl-sparrow" min="0" max="100" value="45">
+        </div>
+        <div class="control-row">
+          <label for="lbl-parakeet">红领绿鹦鹉 roseringedparakeet <b id="lbl-parakeet-out">30%</b></label>
+          <input type="range" id="lbl-parakeet" min="0" max="100" value="30">
+        </div>
+        <div class="control-row">
+          <label for="lbl-noise">noise（噪声）<b id="lbl-noise-out">25%</b></label>
+          <input type="range" id="lbl-noise" min="0" max="100" value="25">
+        </div>
+        <div class="stat-grid" style="grid-template-columns:repeat(3,1fr)">
+          <div class="stat-box"><div class="s-label">bird_confidence</div><div class="s-val" id="agg-bird">75%</div><div class="s-note">两个鸟种概率直接相加</div></div>
+          <div class="stat-box"><div class="s-label">noise_confidence</div><div class="s-val" id="agg-noise" style="color:var(--rose)">25%</div><div class="s-note">noise 标签值</div></div>
+          <div class="stat-box"><div class="s-label">predicted_class</div><div class="s-val" id="agg-pred" style="font-size:16px">0 (bird)</div><div class="s-note">bird &gt; noise 时为 0</div></div>
+        </div>
+        <div class="callout" style="font-size:13px">
+          <strong>边界：</strong>只有这两个物种的概率会算进鸟叫总分。麻雀/鹦鹉以外的鸟叫声不一定被模型认成这两类；且决策层要求
+          <code>raw_bird ≥ 0.85</code>，所以聚合后鸟概率要达到 <code>85%</code> 以上才有机会触发。
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>MFCC + 1D CNN 与内存账本（点击 MFCC 步骤查看）</h3>
+        <div class="mfcc-flow" id="mfcc-flow"></div>
+        <div id="mfcc-detail" class="callout callout-info" style="min-height:74px;font-size:13px"></div>
+        <div class="mem-bars">
+          <div class="mem-row"><span>.tflite 权重文件</span><div class="mem-track"><div class="mem-fill" style="width:15.5%"></div></div><b style="font-family:var(--font-mono)">9,952 B</b></div>
+          <div class="mem-row"><span>TFLite 张量 Arena</span><div class="mem-track"><div class="mem-fill" style="width:13.6%"></div></div><b style="font-family:var(--font-mono)">8,723 B</b></div>
+          <div class="mem-row"><span>EI 输入 PCM 缓冲</span><div class="mem-track"><div class="mem-fill" style="width:100%"></div></div><b style="font-family:var(--font-mono)">64,000 B</b></div>
+          <div class="mem-row"><span>两个任务栈合计</span><div class="mem-track"><div class="mem-fill" style="width:25.6%"></div></div><b style="font-family:var(--font-mono)">16,384 B</b></div>
+          <p style="font-size:12px;color:var(--subtle);margin:8px 0 0">注：条长按最大项（64,000 B 的 PCM 输入缓冲）等比绘制，未计入 MFCC 输出向量等临时开销。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:18px">
+      <h3>「不依赖网络」的边界模拟：点选一种网络场景</h3>
+      <div class="chip-row" id="net-scenes" role="group" aria-label="网络场景">
+        <button type="button" class="chip" data-net="ok" aria-pressed="true">Wi-Fi 正常联网运行</button>
+        <button type="button" class="chip" data-net="drop" aria-pressed="false">运行中途断网 / 关掉路由器</button>
+        <button type="button" class="chip" data-net="boot" aria-pressed="false">开机时连不上 Wi-Fi（启动阶段）</button>
+      </div>
+      <div id="net-result" class="callout-info callout" style="margin-top:0;font-size:14px"></div>
+    </div>
+  </section>
+
+  <!-- FIR 与混叠 -->
+  <section class="block" id="lab-fir">
+    <div class="sec-head">
+      <h2>02 · 48kHz → 16kHz 抗混叠抽取：混叠到底有多直观</h2>
+      <span class="sub">使用 <code>main/main.c:682-685</code> 的真实 12 个抽头系数实时计算</span>
+    </div>
+    <div class="card">
+      <div class="split-7-5">
+        <div>
+          <canvas id="fir-canvas" class="plot-tall" aria-label="12 阶 FIR 幅频响应与混叠频率位置图"></canvas>
+          <div class="legend">
+            <span><i class="swatch" style="background:var(--cyan)"></i>12 阶 FIR 幅频响应 |H(f)|（0~24kHz，左纵轴）</span>
+            <span><i class="swatch" style="background:var(--amber)"></i>输入干扰音频率 f_in（滑块）</span>
+            <span><i class="swatch dot" style="background:var(--rose)"></i>16kHz 采样后的折叠位置 f_fold（右轴 0~8kHz 阴影区）</span>
+          </div>
+          <div class="chip-row" style="margin-top:12px">
+            <button type="button" class="chip" data-fir-tone="3200">3.2kHz 鸟叫泛音（带内）</button>
+            <button type="button" class="chip" data-fir-tone="8800">8.8kHz 近过渡带干扰</button>
+            <button type="button" class="chip" data-fir-tone="12000">12kHz 干扰（折回 4kHz）</button>
+            <button type="button" class="chip" data-fir-tone="20000">20kHz 高频（折回 4kHz）</button>
+          </div>
+        </div>
+        <div>
+          <div class="control-row">
+            <label for="fir-freq">输入正弦干扰频率 f_in（48kHz 采样）<output id="fir-freq-out">12000 Hz</output></label>
+            <input type="range" id="fir-freq" min="200" max="23500" step="100" value="12000">
+          </div>
+          <div class="stat-grid" style="grid-template-columns:1fr 1fr">
+            <div class="stat-box"><div class="s-label">滤波器在该频率的幅度</div><div class="s-val" id="fir-gain">0.011</div><div class="s-note" id="fir-db">衰减约 -38.8 dB</div></div>
+            <div class="stat-box"><div class="s-label">折叠到 16kHz 的频率</div><div class="s-val" id="fir-fold" style="color:var(--rose)">4000 Hz</div><div class="s-note">f_fold = |f_in 模 16kHz 折叠|</div></div>
+            <div class="stat-box"><div class="s-label">裸抽取后干扰幅度</div><div class="s-val" style="color:var(--rose)">100%</div><div class="s-note">不滤波直接 3 取 1</div></div>
+            <div class="stat-box"><div class="s-label">FIR 后残余干扰幅度</div><div class="s-val" id="fir-resid">1.1%</div><div class="s-note">相对原始干扰音的幅度</div></div>
+          </div>
+          <div id="fir-verdict" class="callout" style="font-size:13px"></div>
+          <pre class="pre">每读 1 个 48k 样本：hist 右移、phase++
+if (phase % 3 == 0) {        // 只在相位对齐时输出
+    acc = Σ taps[k] * hist[k] // 12 次乘加，float 精度
+    dst = lrintf(clamp(acc * agc_gain))
+}</pre>
+          <p style="font-size:12.5px;color:var(--muted);margin-bottom:0">
+            实现要点：先对全部 48k 样本持续滤波，再按相位抽点，而不是先丢点再滤波；输出前才做乘 AGC、限幅和四舍五入。
+            注意 8~10kHz 过渡带内 12 阶滤波器衰减并不陡（可拖滑块到 8500Hz 附近观察），所以是「大幅降低混叠」而非「零混叠」。
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 选麦与 AGC -->
+  <section class="block" id="lab-agc">
+    <div class="sec-head">
+      <h2>03 · 最强通道选通（1.35× 回差）+ AGC 沙盒</h2>
+      <span class="sub">出处：<code>main/main.c:117-123, 154, 656-672, 1054-1088</code></span>
+    </div>
+    <div class="card">
+      <div class="split-7-5">
+        <div>
+          <h3 style="font-size:15px">① 选通道：滑块实时调四路原始 RMS，但窗口内通道固定</h3>
+          <p style="font-size:12.5px;color:var(--muted);margin:0 0 8px">
+            固件只在「拿到空闲缓冲、开始新 2 秒窗口」那一刻执行一次 <code>choose_ei_channel()</code>，之后整个窗口都固定用 <code>s_ei_src_ch</code>。
+            改滑块观察「候选最强麦」变化，再点「开启下一窗口（重新选麦）」看实际选中的麦怎么变。
+          </p>
+          <div class="stat-grid" id="ch-cards">
+            <div class="stat-box" data-ch-box="0"><div class="s-label">Mic CH0</div><div class="s-val" id="ch-val-0">0.0100</div><div class="s-note" id="ch-db-0">-40.0 dBFS</div></div>
+            <div class="stat-box" data-ch-box="1"><div class="s-label">Mic CH1</div><div class="s-val" id="ch-val-1">0.0090</div><div class="s-note" id="ch-db-1">-40.9 dBFS</div></div>
+            <div class="stat-box" data-ch-box="2"><div class="s-label">Mic CH2</div><div class="s-val" id="ch-val-2">0.0110</div><div class="s-note" id="ch-db-2">-39.2 dBFS</div></div>
+            <div class="stat-box" data-ch-box="3"><div class="s-label">Mic CH3</div><div class="s-val" id="ch-val-3">0.0085</div><div class="s-note" id="ch-db-3">-41.4 dBFS</div></div>
+          </div>
+          <div id="agc-ch-sliders">
+            <div class="control-row"><label for="ch-r-0">CH0 RMS <output id="ch-r-0-out">0.0100</output></label><input type="range" id="ch-r-0" min="0.0002" max="0.2" step="0.0002" value="0.0100"></div>
+            <div class="control-row"><label for="ch-r-1">CH1 RMS <output id="ch-r-1-out">0.0090</output></label><input type="range" id="ch-r-1" min="0.0002" max="0.2" step="0.0002" value="0.0090"></div>
+            <div class="control-row"><label for="ch-r-2">CH2 RMS <output id="ch-r-2-out">0.0110</output></label><input type="range" id="ch-r-2" min="0.0002" max="0.2" step="0.0002" value="0.0110"></div>
+            <div class="control-row"><label for="ch-r-3">CH3 RMS <output id="ch-r-3-out">0.0085</output></label><input type="range" id="ch-r-3" min="0.0002" max="0.2" step="0.0002" value="0.0085"></div>
+          </div>
+          <div class="chip-row">
+            <button type="button" class="chip" data-agc-preset="close">四麦接近（切不动）</button>
+            <button type="button" class="chip" data-agc-preset="switch">CH3 超过 1.35×（切通道）</button>
+            <button type="button" class="chip" data-agc-preset="weak">远场弱鸟叫（放大 4.5×）</button>
+            <button type="button" class="chip" data-agc-preset="floor">极弱底噪（&lt;0.0012 不放大）</button>
+          </div>
+          <div class="callout callout-info" id="ch-verdict" style="margin-top:10px;font-size:13px"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+            <button type="button" class="btn btn-primary" id="agc-new-win">开启下一窗口（重新选麦）</button>
+            <button type="button" class="btn" id="agc-step">推进 1 帧 AGC（21.33ms）</button>
+            <button type="button" class="btn" id="agc-play">自动播放 2 秒增益收敛</button>
+          </div>
+        </div>
+
+        <div>
+          <h3 style="font-size:15px">② AGC 增益计算（仅作用在模型输入支路）</h3>
+          <div class="stat-grid" style="grid-template-columns:1fr 1fr">
+            <div class="stat-box"><div class="s-label">原始目标 0.045 / src_rms</div><div class="s-val" id="agc-raw-gain">4.09×</div><div class="s-note">src_rms &lt; 0.0012 时取 1.0</div></div>
+            <div class="stat-box"><div class="s-label">限幅后目标 [0.70, 6.00]</div><div class="s-val" id="agc-clamp-gain">4.09×</div><div class="s-note">防过压也防底噪无限放大</div></div>
+            <div class="stat-box"><div class="s-label">当前平滑增益 s_ei_gain</div><div class="s-val" id="agc-cur-gain">4.09×</div><div class="s-note">EMA α=0.09，跨窗口保持</div></div>
+            <div class="stat-box"><div class="s-label">预计输出 RMS（未计削顶）</div><div class="s-val" id="agc-out-rms">0.0450</div><div class="s-note" id="agc-out-note">目标 0.045 附近</div></div>
+          </div>
+          <canvas id="agc-canvas" class="plot" style="height:210px" aria-label="AGC 增益收敛曲线"></canvas>
+          <p style="font-size:12.5px;color:var(--muted)">
+            增益平滑公式：<code>s_ei_gain = 0.09 × target + 0.91 × s_ei_gain</code>。时间常数约 226ms（约 11 帧），所以弱鸟叫来时不会瞬间跳变，大约 0.2~0.5 秒爬升到目标附近。
+            增益下限 0.70 说明强信号不会被完全压平；上限 6.0 限制了对纯底噪的最大放大。
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 状态机模拟器 -->
+  <section class="block" id="lab-decision">
+    <div class="sec-head">
+      <h2>04 · 静音门控 + EMA 平滑 + bird_decision 状态机模拟器</h2>
+      <span class="sub">逻辑 1:1 复刻 <code>bird_decision.c</code> 与 <code>main/main.c:788-821</code></span>
+    </div>
+
+    <div class="card">
+      <div class="chip-row" style="margin-bottom:12px">
+        <span style="font-size:13px;color:var(--muted)">一键场景（默认运行前先重置）：</span>
+        <button type="button" class="chip" data-bird-preset="wind">偶发风声尖峰（不报）</button>
+        <button type="button" class="chip" data-bird-preset="sustained">持续鸟叫（2窗触发）</button>
+        <button type="button" class="chip" data-bird-preset="border">临界 0.80（raw 不够 0.85）</button>
+        <button type="button" class="chip" data-bird-preset="fastexit">触发后遇强噪声（1窗快退）</button>
+        <button type="button" class="chip" data-bird-preset="slowexit">触发后渐弱（2窗慢退）</button>
+        <button type="button" class="chip" data-bird-preset="silence">触发后进静音门控</button>
+      </div>
+
+      <div class="split-7-5">
+        <div>
+          <div class="big-state is-noise" id="bird-state-box">
+            <div>
+              <div class="st-main" id="bird-state-title">NOISE · 未检测到鸟叫</div>
+              <div class="st-sub" id="bird-state-sub">灯环保持熄灭 · bird_count = 0 · noise_count = 0</div>
+            </div>
+            <svg class="ring-viz" viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="34" fill="none" stroke="var(--line-strong)" stroke-width="6" opacity=".35"/>
+              <g id="bird-ring-leds"></g>
+            </svg>
+          </div>
+
+          <div class="gate-list" id="bird-gates"></div>
+          <div class="callout callout-info" id="bird-explain" style="margin-top:8px;font-size:13.5px;min-height:66px">
+            初始状态就绪。调好左侧参数后点「喂入 1 个窗口」，或直接点上方场景按钮观看自动推演。
+          </div>
+
+          <canvas id="bird-canvas" class="plot-tall" aria-label="鸟叫与噪声置信度历史曲线及状态区间"></canvas>
+          <div class="legend">
+            <span><i class="swatch" style="background:var(--cyan)"></i>smooth_bird（EMA α=0.55）</span>
+            <span><i class="swatch" style="background:var(--blue);opacity:.6"></i>raw_bird（当窗原始值）</span>
+            <span><i class="swatch" style="background:var(--rose);opacity:.65"></i>smooth_noise</span>
+            <span><i class="swatch" style="background:var(--green);opacity:.25;height:10px"></i>detected=true 区间（灯环全亮）</span>
+          </div>
+
+          <div class="table-wrap" style="margin-top:14px;max-height:260px;overflow-y:auto">
+            <table class="tbl">
+              <thead><tr><th>窗 #</th><th>门控</th><th>raw bird</th><th>smooth bird</th><th>smooth noise</th><th>bird_cnt</th><th>noise_cnt</th><th>结果</th></tr></thead>
+              <tbody id="bird-tbody"><tr><td colspan="8" style="color:var(--subtle)">尚未喂入窗口</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <div class="control-row">
+            <label for="d-bird">当窗模型输出 raw_bird <output id="d-bird-out">0.92</output></label>
+            <input type="range" id="d-bird" min="0" max="1" step="0.01" value="0.92">
+          </div>
+          <div class="control-row">
+            <label for="d-noise">当窗模型输出 raw_noise <output id="d-noise-out">0.08</output></label>
+            <input type="range" id="d-noise" min="0" max="1" step="0.01" value="0.08">
+          </div>
+          <div class="check-row">
+            <label><input type="checkbox" id="d-link" checked> 联动（raw_noise = 1 − raw_bird）</label>
+          </div>
+          <div class="control-row">
+            <label for="d-rms">2 秒窗口放大前原始 RMS（window_rms）<output id="d-rms-out">0.0200</output></label>
+            <input type="range" id="d-rms" min="0" max="0.06" step="0.0005" value="0.02">
+          </div>
+          <div class="check-row">
+            <label><input type="checkbox" id="d-silence"> 直接模拟静音窗口（window_rms = 0.0008）</label>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px">
+            <button type="button" class="btn btn-primary" id="bird-feed">喂入 1 个窗口</button>
+            <button type="button" class="btn" id="bird-feed2">连喂 2 个窗口</button>
+            <button type="button" class="btn" id="bird-reset">重置状态机</button>
+            <button type="button" class="btn" id="bird-stop" disabled>停止自动播放</button>
+          </div>
+
+          <h4 style="margin:18px 0 8px;font-size:14px">判定规则速查</h4>
+          <div class="table-wrap">
+            <table class="tbl" style="font-size:12px">
+              <tr><td>静音门控</td><td><code>window_rms &lt; 0.0015</code> → 不跑模型，按 bird=0, noise=1 继续走</td></tr>
+              <tr><td>EMA 平滑</td><td><code>smooth = 0.55×raw + 0.45×prev</code>（首次直接赋初值）</td></tr>
+              <tr><td>像鸟窗</td><td><code>raw_bird≥0.85</code> 且 <code>smooth_bird≥0.58</code> 且 <code>raw_margin≥0.16</code> 且 <code>smooth_margin≥0</code></td></tr>
+              <tr><td>进入</td><td>像鸟窗<strong>连续 2 个</strong>（中断则 bird_count 硬清零）</td></tr>
+              <tr><td>立即退出</td><td><code>raw_noise≥0.85</code> 或 <code>raw_bird≤0.35</code>（1 窗即退）</td></tr>
+              <tr><td>连续退出</td><td><code>raw_noise≥0.70</code> 或 <code>smooth_noise≥0.62</code> 或 <code>smooth_bird≤0.38</code> 连续 2 窗</td></tr>
+            </table>
+          </div>
+          <p style="font-size:12px;color:var(--subtle)">
+            注：模型阈值表里的 <code>EI_CLASSIFIER_THRESHOLD = 0.6</code> 是 Edge Impulse 元数据默认值；本固件不用它做判定，
+            而是自己在 <code>bird_decision.c</code> 里用上面这组阈值。
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 话术对照 -->
+  <section class="block" id="facts">
+    <div class="sec-head">
+      <h2>宣传话术 vs 代码事实对照表</h2>
+      <a href="./端侧声音识别解读.md">查看完整 Markdown 解读 →</a>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <div class="table-wrap" style="border:none">
+        <table class="tbl" style="font-size:13.5px">
+          <thead><tr><th style="width:27%">宣传表述</th><th style="width:13%">核实结论</th><th>代码里的准确事实与限定</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><strong>Edge Impulse 训练 + TFLite Micro INT8 量化，板端推理不依赖网络</strong></td>
+              <td><span class="badge badge-ok">支持</span></td>
+              <td>MFCC（13 维，99 帧 = 1287 维）+ INT8 1D CNN 本地运行；权重 9952B、arena 8723B；Wi-Fi 只推网页结果，断网不影响识别与亮灯。注意模型标签是家麻雀 + 红领绿鹦鹉 + noise，前两类鸟概率相加算 bird。</td>
+            </tr>
+            <tr>
+              <td><strong>48kHz → 16kHz 12 阶 FIR 抗混叠抽取，每一帧都是干净数据</strong></td>
+              <td><span class="badge badge-cyan">基本支持</span></td>
+              <td>真 12 抽头对称低通（fc≈8kHz，Σh=1）持续维护历史后 3:1 抽取，float 卷积末尾才量化。限定：12 阶过渡带较宽非砖墙，滤波历史在每个 2 秒窗口开头清零。</td>
+            </tr>
+            <tr>
+              <td><strong>自动选通最强信号通道 + AGC，远距离弱鸟叫也能召回</strong></td>
+              <td><span class="badge badge-cyan">支持，有结构限定</span></td>
+              <td>1.35× 回差选最强单麦，每 2 秒窗口开头选一次、窗内不切、无波束合成；AGC 目标 RMS 0.045、限幅 [0.70, 6.00]、α=0.09 平滑，RMS&lt;0.0012 目标增益回 1.0。门控用的 window_rms 是放大前统计值。</td>
+            </tr>
+            <tr>
+              <td><strong>分类平滑 + 静音门控 + 决策状态机，抗误报不乱报</strong></td>
+              <td><span class="badge badge-ok">强支持（偏保守）</span></td>
+              <td>静音门控 0.0015 跳推理但按 0/1 喂状态机；EMA α=0.55；进入需 4 条件 + 连续 2 窗；退出 1 窗强噪声快退 / 2 窗慢退。代价：2 秒窗口无重叠、单缓冲串行，最快确认也要约 4 秒多；默认 APP_MODE=1 需手动切到 2。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <span>单文件自包含交互页 · 无外部 CDN 依赖 · 模拟器核心经固件 C 源码随机序列一致性比对</span>
+    <div>
+      <a href="#overview">回到顶部 ↑</a> ·
+      <a href="./端侧声音识别解读.md">Markdown 文档</a> ·
+      <a href="./程序功能与架构分析.html">项目整体架构分析</a>
+    </div>
+  </footer>
+
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="sr-only" aria-live="polite" id="sr-live"></div>
+
+<script id="bird-core-js">
+(function (root) {
+  "use strict";
+  var BIRD_CFG = {
+    CLS_ALPHA: 0.55,
+    WINDOW_MIN_RMS: 0.0015,
+    CONFIRM_WINDOWS: 2,
+    BIRD_THRESHOLD: 0.85,
+    BIRD_SMOOTH_THRESHOLD: 0.58,
+    BIRD_MARGIN: 0.16,
+    BIRD_IMMEDIATE_EXIT_THRESHOLD: 0.35,
+    STRONG_NOISE_THRESHOLD: 0.85,
+    EXIT_NOISE_RAW: 0.70,
+    EXIT_NOISE_SMOOTH: 0.62,
+    EXIT_BIRD_SMOOTH: 0.38
+  };
+
+  function createDecisionState() {
+    return { bird_count: 0, noise_count: 0, detected: false };
+  }
+
+  function createSimState() {
+    return { decision: createDecisionState(), cls_valid: false, bird_smooth: 0, noise_smooth: 1 };
+  }
+
+  /* 与 main/bird_ai/bird_decision.c 的 bird_decision_update 逐行对应 */
+  function birdDecisionUpdate(state, rawBird, rawNoise, smoothBird, smoothNoise) {
+    if (!state.detected) {
+      var rawMargin = rawBird - rawNoise;
+      var smoothMargin = smoothBird - smoothNoise;
+      var birdLike = rawBird >= BIRD_CFG.BIRD_THRESHOLD &&
+                     smoothBird >= BIRD_CFG.BIRD_SMOOTH_THRESHOLD &&
+                     rawMargin >= BIRD_CFG.BIRD_MARGIN &&
+                     smoothMargin >= 0.0;
+      state.bird_count = birdLike ? state.bird_count + 1 : 0;
+      if (state.bird_count >= BIRD_CFG.CONFIRM_WINDOWS) {
+        state.detected = true;
+        state.bird_count = 0;
+      }
+    } else {
+      if (rawNoise >= BIRD_CFG.STRONG_NOISE_THRESHOLD ||
+          rawBird <= BIRD_CFG.BIRD_IMMEDIATE_EXIT_THRESHOLD) {
+        state.detected = false;
+        state.noise_count = 0;
+        state.bird_count = 0;
+        return false;
+      }
+      var noiseLike = rawNoise >= BIRD_CFG.EXIT_NOISE_RAW ||
+                      smoothNoise >= BIRD_CFG.EXIT_NOISE_SMOOTH ||
+                      smoothBird <= BIRD_CFG.EXIT_BIRD_SMOOTH;
+      state.noise_count = noiseLike ? state.noise_count + 1 : 0;
+      if (state.noise_count >= BIRD_CFG.CONFIRM_WINDOWS) {
+        state.detected = false;
+        state.noise_count = 0;
+      }
+    }
+    return state.detected;
+  }
+
+  /* 与 main/main.c 中 inference_task 的静音门控 + EMA + 决策调用对应 */
+  function stepInferenceWindow(sim, job) {
+    var birdC = 0.0, noiseC = 1.0, silenceGated = false, classified = false;
+    if (job.windowRms < BIRD_CFG.WINDOW_MIN_RMS) {
+      classified = true;
+      silenceGated = true;
+    } else {
+      birdC = job.rawBird;
+      noiseC = job.rawNoise;
+      classified = true;
+    }
+
+    if (!classified) return null;
+    if (!sim.cls_valid) {
+      sim.bird_smooth = birdC;
+      sim.noise_smooth = noiseC;
+      sim.cls_valid = true;
+    } else {
+      sim.bird_smooth = Math.fround(BIRD_CFG.CLS_ALPHA * birdC + (1.0 - BIRD_CFG.CLS_ALPHA) * sim.bird_smooth);
+      sim.noise_smooth = Math.fround(BIRD_CFG.CLS_ALPHA * noiseC + (1.0 - BIRD_CFG.CLS_ALPHA) * sim.noise_smooth);
+    }
+
+    var prevDetected = sim.decision.detected;
+    var rawMargin = birdC - noiseC;
+    var smoothMargin = sim.bird_smooth - sim.noise_smooth;
+    var conds = [
+      { label: "raw_bird ≥ 0.85", pass: birdC >= BIRD_CFG.BIRD_THRESHOLD },
+      { label: "smooth_bird ≥ 0.58", pass: sim.bird_smooth >= BIRD_CFG.BIRD_SMOOTH_THRESHOLD },
+      { label: "raw 鸟-噪差 ≥ 0.16", pass: rawMargin >= BIRD_CFG.BIRD_MARGIN },
+      { label: "平滑鸟-噪差 ≥ 0", pass: smoothMargin >= 0.0 }
+    ];
+    var exitConds = [
+      { label: "立即退出：raw_noise ≥ 0.85", pass: noiseC >= BIRD_CFG.STRONG_NOISE_THRESHOLD },
+      { label: "立即退出：raw_bird ≤ 0.35", pass: birdC <= BIRD_CFG.BIRD_IMMEDIATE_EXIT_THRESHOLD },
+      { label: "慢退计数：raw_noise ≥ 0.70", pass: noiseC >= BIRD_CFG.EXIT_NOISE_RAW },
+      { label: "慢退计数：smooth_noise ≥ 0.62", pass: sim.noise_smooth >= BIRD_CFG.EXIT_NOISE_SMOOTH },
+      { label: "慢退计数：smooth_bird ≤ 0.38", pass: sim.bird_smooth <= BIRD_CFG.EXIT_BIRD_SMOOTH }
+    ];
+
+    var detected = birdDecisionUpdate(sim.decision, birdC, noiseC, sim.bird_smooth, sim.noise_smooth);
+    var reason = "";
+    if (silenceGated) {
+      reason = "静音门控拦截（window_rms < 0.0015），跳过模型推理，按 bird=0 / noise=1 喂给平滑与状态机。";
+    }
+
+    if (!prevDetected && !detected) {
+      var allPass = conds.every(function (c) { return c.pass; });
+      if (sim.decision.bird_count > 0) {
+        reason += "当窗满足全部 4 项像鸟条件，bird_count = " + sim.decision.bird_count + "（还需再连续 1 窗才确认）。";
+      } else if (allPass) {
+        reason += "满足像鸟条件。";
+      } else {
+        var failed = conds.filter(function (c) { return !c.pass; }).map(function (c) { return c.label; }).join("、");
+        reason += "像鸟条件未全过（卡在：" + failed + "），bird_count 清零，保持不报。";
+      }
+    } else if (!prevDetected && detected) {
+      reason += "连续第 2 个窗口满足像鸟条件，正式置 detected = true，灯环全亮！";
+    } else if (prevDetected && !detected) {
+      if (noiseC >= BIRD_CFG.STRONG_NOISE_THRESHOLD || birdC <= BIRD_CFG.BIRD_IMMEDIATE_EXIT_THRESHOLD) {
+        reason += "触发立即退出条件（强噪声或鸟置信崩塌），1 窗即撤，检测到状态关闭。";
+      } else {
+        reason += "慢退条件连续满足第 2 窗（noise_count ≥ 2），退出鸟叫状态。";
+      }
+    } else {
+      if (sim.decision.noise_count > 0) {
+        reason += "处于噪声退出观察中（noise_count = " + sim.decision.noise_count + "），再持续 1 窗像噪声就会退出。";
+      } else {
+        reason += "未达退出阈值，继续保持鸟叫检出状态。";
+      }
+    }
+
+    return {
+      windowRms: job.windowRms,
+      silenceGated: silenceGated,
+      birdC: birdC,
+      noiseC: noiseC,
+      birdSmooth: sim.bird_smooth,
+      noiseSmooth: sim.noise_smooth,
+      birdCount: sim.decision.bird_count,
+      noiseCount: sim.decision.noise_count,
+      detected: detected,
+      prevDetected: prevDetected,
+      conds: conds,
+      exitConds: exitConds,
+      reason: reason
+    };
+  }
+
+  var api = { BIRD_CFG: BIRD_CFG, createDecisionState: createDecisionState, createSimState: createSimState, birdDecisionUpdate: birdDecisionUpdate, stepInferenceWindow: stepInferenceWindow };
+  root.BirdCore = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);
+</script>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var Core = window.BirdCore;
+
+  function showToast(msg) {
+    var t = $("#toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(function () { t.classList.remove("show"); }, 1800);
+  }
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { showToast("已复制：" + text); }, function () { showToast(text); });
+    } else {
+      showToast(text);
+    }
+  }
+
+  /* ---------- 主题 ---------- */
+  function setThemeAttr(theme) {
+    document.documentElement.dataset.theme = theme;
+    $("#theme-toggle").textContent = theme === "dark" ? "浅色模式" : "深色模式";
+    try { localStorage.setItem("bird-doc-theme", theme); } catch (e) {}
+  }
+  function applyTheme(theme) {
+    setThemeAttr(theme);
+    drawTiming();
+    drawFir();
+    drawAgc();
+    drawBird();
+  }
+  (function initTheme() {
+    var saved = null;
+    try { saved = localStorage.getItem("bird-doc-theme"); } catch (e) {}
+    setThemeAttr(saved === "light" ? "light" : "dark");
+  })();
+  $("#theme-toggle").addEventListener("click", function () {
+    applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  });
+
+  function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  function setupCanvas(canvas, cssHeight) {
+    var dpr = window.devicePixelRatio || 1;
+    var w = canvas.clientWidth || 600;
+    var h = cssHeight || canvas.clientHeight || 300;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.height = h + "px";
+    var ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx: ctx, w: w, h: h };
+  }
+
+  /* ---------- 卖点卡片跳转 ---------- */
+  $$("[data-goto]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var target = $(b.dataset.goto);
+      if (target) target.scrollIntoView({ behavior: "smooth" });
+    });
+  });
+
+  /* ---------- 时序图 ---------- */
+  function drawTiming() {
+    var infMs = Number($("#sim-inf-ms").value);
+    $("#sim-inf-ms-out").textContent = infMs + " ms";
+    var strideMs = 2000 + infMs + 10;
+    $("#t-stride").textContent = (strideMs / 1000).toFixed(3) + " s";
+    $("#t-second").textContent = (2 * strideMs / 1000).toFixed(2) + " s";
+    $("#t-worst").textContent = "~" + (3 * strideMs / 1000).toFixed(2) + " s";
+
+    var s = setupCanvas($("#timing-canvas"), 210);
+    var ctx = s.ctx, W = s.w, H = s.h;
+    var left = 66, right = 18, top = 30, bottom = 36;
+    var plotW = W - left - right, plotH = H - top - bottom;
+    var totalSec = 3 * strideMs / 1000 + 0.6;
+    var x = function (sec) { return left + (sec / totalSec) * plotW; };
+
+    ctx.font = "11px " + cssVar("--font-mono");
+    ctx.strokeStyle = cssVar("--line");
+    ctx.fillStyle = cssVar("--subtle");
+    for (var t = 0; t <= totalSec; t += 1) {
+      ctx.beginPath(); ctx.moveTo(x(t), top - 6); ctx.lineTo(x(t), top + plotH); ctx.stroke();
+      ctx.fillText(t + "s", x(t) - 7, H - 12);
+    }
+
+    var lanes = [
+      { y: top + 8, label: "Core 1 采集" },
+      { y: top + 72, label: "Core 0 推理" }
+    ];
+    lanes.forEach(function (l) {
+      ctx.fillStyle = cssVar("--muted");
+      ctx.fillText(l.label, 4, l.y + 24);
+      ctx.strokeStyle = cssVar("--line");
+      ctx.strokeRect(x(0), l.y, plotW, 40);
+    });
+
+    var core1Y = lanes[0].y, core0Y = lanes[1].y;
+    var cursor = 0;
+    for (var i = 1; i <= 4; i++) {
+      var fillStart = cursor / 1000, fillEnd = (cursor + 2000) / 1000;
+      var infStart = (cursor + 2000) / 1000, infEnd = (cursor + 2000 + infMs) / 1000;
+      var retEnd = (cursor + strideMs) / 1000;
+
+      ctx.fillStyle = "rgba(120,180,255,0.28)";
+      ctx.fillRect(x(fillStart), core1Y, x(fillEnd) - x(fillStart), 40);
+      ctx.strokeStyle = cssVar("--blue");
+      ctx.strokeRect(x(fillStart), core1Y, x(fillEnd) - x(fillStart), 40);
+      ctx.fillStyle = cssVar("--blue");
+      ctx.fillText("窗口 " + i + " 填充 (2.0s)", x(fillStart) + 6, core1Y + 24);
+
+      ctx.fillStyle = cssVar("--amber");
+      ctx.fillRect(x(fillEnd), core1Y, Math.max(2, x(retEnd) - x(fillEnd)), 40);
+
+      ctx.fillStyle = "rgba(77,227,209,0.32)";
+      ctx.fillRect(x(infStart), core0Y, Math.max(2, x(infEnd) - x(infStart)), 40);
+      ctx.strokeStyle = cssVar("--cyan");
+      ctx.strokeRect(x(infStart), core0Y, Math.max(2, x(infEnd) - x(infStart)), 40);
+
+      if (i === 1 || i === 2) {
+        ctx.fillStyle = cssVar("--text");
+        ctx.fillText("W" + i + " 推理完成 t=" + (infEnd).toFixed(2) + "s", x(infStart), core0Y + 58);
+      }
+      cursor += strideMs;
+    }
+
+    ctx.strokeStyle = cssVar("--green");
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    var confirmX = x(2 * strideMs / 1000 - infMs / 2000 - 0.005);
+    ctx.moveTo(confirmX, top - 4); ctx.lineTo(confirmX, top + plotH);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = cssVar("--green");
+    ctx.fillText("最早 2 窗确认点", Math.min(W - 100, confirmX - 30), top - 8);
+  }
+  $("#sim-inf-ms").addEventListener("input", drawTiming);
+
+  /* ---------- 交互链路图 ---------- */
+  var PIPE_NODES = [
+    {
+      id: "mic", cat: "in", tag: "HW · ES7210 · I2S TDM", title: "四麦 48kHz 同步采集", sub: "4 通道 16bit · 模拟增益 30dB · 数字 +12dB",
+      summary: "ES7210 四通道 ADC 以 48kHz、16bit 同步采样，通过 I2S TDM 4 个时隙送进 ESP32-S3，解交织成 s_ch[0..3] 四路独立 PCM。",
+      params: [["采样率", "48000 Hz"], ["每帧点数", "1024 点 = 21.33ms"], ["通道数", "4（TDM slot 0~3）"], ["模拟/数字增益", "30 dB / +12 dB"], ["MCLK", "12.288MHz（×256）"]],
+      notes: ["四路严格同频同步采样（定位时差依赖同步，分类也受益）。", "模拟 30dB + 数字 12dB 已固定调好，强瞬态有削顶可能（代码用 |x|≥32000 统计削顶）。"],
+      paths: ["main/main.c:80-97", "main/main.c:105-111", "main/main.c:857-900"], next: "rms"
+    },
+    {
+      id: "rms", cat: "in", tag: "RMS · 每通道能量", title: "分通道原始 RMS 统计", sub: "为选麦和 AGC 提供源能量 src_rms",
+      summary: "对解交织后的四路 PCM 分别求均方根并归一化到满量程（int16 / 32768），得到每路 rms_ch[i]。后续选麦、AGC 和静音门控全部基于放大前的原始 RMS。",
+      params: [["帧周期", "21.33ms（46.9 帧/秒）"], ["归一化", "1.0 ≈ 0dBFS，0.001 ≈ -60dBFS"], ["是否用 AGC 后值", "否，始终用放大前 src_rms"]],
+      notes: ["用原始 RMS 算 window_rms 是刻意设计：静音门控阈值不会被 AGC 放大改变语义。"],
+      paths: ["main/main.c:725", "main/main.c:1068", "main/main.c:1086"], next: "chan"
+    },
+    {
+      id: "chan", cat: "in", tag: "SELECT · 回差防抖", title: "最强通道选通（1.35× 回差）", sub: "choose_ei_channel() · 每个窗口只选一次",
+      summary: "找出当前帧 RMS 最大的麦，但只有最强者超过当前麦 1.35 倍时才切换；并且只在开启新 2 秒窗口时执行一次。",
+      params: [["回差倍率", "1.35×（幅度比，≈2.6dB）"], ["选择时机", "拿到空闲缓冲、新窗口起点"], ["窗内是否切换", "不切换，固定 s_ei_src_ch"], ["是否波束合成", "不做，只取单路麦信号"]],
+      notes: ["小信号四路 RMS 很接近时防止来回跳麦导致音色抖动。", "代价：鸟在 2 秒中途换位不会立刻跟到新麦；单麦信噪比没有阵列相干叠加增益。"],
+      paths: ["main/main.c:154", "main/main.c:656-672", "main/main.c:1063"], next: "agc"
+    },
+    {
+      id: "agc", cat: "dsp", tag: "AGC · 限幅增益", title: "自适应增益控制 AGC", sub: "目标 RMS 0.045 · 增益 0.70~6.00× · α=0.09",
+      summary: "源 RMS ≥ 0.0012 时目标增益 = 0.045 / src_rms（否则目标为 1.0），限幅到 [0.70, 6.00]，再经 α=0.09 的 EMA 平滑得到 s_ei_gain。",
+      params: [["期望 RMS", "0.045（≈ -26.9dBFS）"], ["增益范围", "0.70× ~ 6.00×"], ["过弱保护阈值", "0.0012（低于则目标回 1.0）"], ["平滑系数 α", "0.09（时间常数约 226ms）"], ["跨窗口状态", "s_ei_gain 保持连续，不清零"]],
+      notes: ["下限 0.70 避免强信号过度衰减，上限 6.0 避免把纯底噪放大成满幅噪声。", "增益乘在抽取滤波输出之后，只影响送模型的数据，不影响 DOA 和灯效声强。"],
+      paths: ["main/main.c:117-123", "main/main.c:1068-1079"], next: "fir"
+    },
+    {
+      id: "fir", cat: "dsp", tag: "FIR · 48k→16k", title: "12 阶 FIR 抗混叠 + 3:1 抽取", sub: "Hamming-sinc 低通 fc≈8kHz · Σh=1",
+      summary: "每个 48kHz 输入样本都推进 12 点浮点历史队列，只有 phase % 3 == 0 时才做 12 抽头卷积并输出一个 16kHz 样本。乘增益后限幅、lrintf 取整成 int16。",
+      params: [["抽取比", "3:1（48000 / 16000）"], ["滤波器阶数", "12 抽头对称系数"], ["截止频率", "fc ≈ 8kHz（16k 奈奎斯特频率）"], ["运算精度", "float 累加，输出才转 int16"], ["计算量", "192k 次乘加/秒"]],
+      notes: ["不是先丢点再滤波，因此 8kHz 以上高频不会大面积折叠回来。", "12 阶很短、过渡带较宽，不是理想砖墙（可在下方 FIR 实验室实测）。", "每个 2 秒窗口开头 ei_decim_reset() 清空滤波历史和相位。"],
+      paths: ["main/main.c:674-726", "main/main.c:1083-1085"], next: "buf"
+    },
+    {
+      id: "buf", cat: "dsp", tag: "BUFFER · 队列所有权", title: "2 秒窗口攒满与单缓冲移交", sub: "32000 点 · EI_BUFFER_COUNT=1 · 无重叠",
+      summary: "16kHz 样本攒满 EI_SAMPLES=32000（2.0 秒）后打包 inference_job_t 投进 ready 队列；推理完成后缓冲经 free 队列归还，才开始填下一窗。",
+      params: [["单窗时长", "2.0 秒（32000 点）"], ["缓冲块数", "1 块（64000 字节 ≈ 62.5 KiB）"], ["重叠长度", "0（非重叠窗口）"], ["队列深度", "ready=1 / free=1"], ["窗口步进", "2.0s + 推理耗时 + 10ms"]],
+      notes: ["推理期间音频继续采集并做前端处理吗？不会写模型缓冲：因为唯一缓冲正被推理占用，新窗口要等归还后才从零开始填。", "若推理比 2 秒还慢，窗口步进会被推理直接拉长（串行瓶颈）。", "主循环末尾 vTaskDelay(1)（1 tick=10ms）让 Core 0 idle 任务喂看门狗。"],
+      paths: ["main/main.c:185,209", "main/main.c:841-846", "main/main.c:1055-1105"], next: "gate"
+    },
+    {
+      id: "task", cat: "ai", tag: "FREERTOS · 双核分工", title: "inference_task（Core 0）", sub: "优先级 3 · 栈 8192B · 与 Wi-Fi 同核隔离",
+      summary: "推理任务阻塞在 s_ei_ready_queue 上，收到窗口任务后先做静音判断再调模型。采集任务在 Core 1（优先级 5）独立运行，两者通过互斥锁保护共享结果。",
+      params: [["推理核", "Core 0（Wi-Fi 也在 Core 0）"], ["推理优先级", "3"], ["采集核 / 优先级", "Core 1 / 5"], ["结果互斥锁", "s_result_mtx（10ms 超时）"]],
+      notes: ["模型推理不放在 Core 1 的高优先级音频任务里，避免阻塞 I2S 21ms 实时读取导致 DMA 溢出。"],
+      paths: ["main/main.c:180-191", "main/main.c:824-830", "main/main.c:1329-1338"], next: "mfcc"
+    },
+    {
+      id: "gate", cat: "out", tag: "GATE · 静音拦截", title: "静音门控（< 0.0015）", sub: "window_rms 低于阈值不跑模型，按 0/1 喂状态机",
+      summary: "job.window_rms < 0.0015 时置 silence_gated=true，直接给 bird_c=0.0、noise_c=1.0，classified=true；因此仍会参与 EMA 和 bird_decision 更新。",
+      params: [["静音阈值", "0.0015（≈ -56.5dBFS）"], ["门控依据", "整个 2 秒窗放大前加权 RMS"], ["跳过后结果", "bird=0.0, noise=1.0"], ["是否更新状态机", "是，照常更新"]],
+      notes: ["既省掉静音期的模型推理，又让持续静音自然把已触发的鸟叫状态拉退出。", "短间歇（几百毫秒停顿）会被 2 秒平均稀释，不会立刻触发静音门控。"],
+      paths: ["main/main.c:115", "main/main.c:788-803"], next: "ei"
+    },
+    {
+      id: "ei", cat: "ai", tag: "AI · MFCC + INT8 CNN", title: "MFCC 特征 + TFLite Micro 推理", sub: "13×99=1287 维 · 1D CNN · INT8 量化",
+      summary: "get_signal_data 把 int16 除以 32768 归一化给 Edge Impulse 回调，run_classifier 执行 MFCC（13 系数、20ms 帧/移、32 滤波器、FFT256）和 INT8 1D CNN。",
+      params: [["输入频率", "16000 Hz（static_assert 校验）"], ["MFCC 输出", "99 帧 × 13 = 1287 维"], ["网络结构", "1D 卷积网络（Keras 训练）"], ["量化", "INT8，zero_point=-128，scale=1/256"], ["模型体积", "9952 B，Arena 8723 B"]],
+      notes: ["权重和推理引擎全部静态链接在固件里（components/edge_impulse/CMakeLists.txt），无任何云端推理。", "构建时关闭了 EI_CLASSIFIER_TFLITE_ENABLE_ESP_NN，用通用 TFLite Micro 内核；模型小，足够实时。"],
+      paths: ["main/bird_ai/ei_inference.cpp:15-77", "bird-sound-cpp-mcu-v2/model-parameters/model_variables.h:49-122"], next: "merge"
+    },
+    {
+      id: "merge", cat: "ai", tag: "POST · 标签聚合", title: "标签合并：bird = 两鸟种之和", sub: "housesparrow + roseringedparakeet vs noise",
+      summary: "遍历 EI 输出的 3 个标签，noise 值赋给 noise_confidence；housesparrow、roseringedparakeet（兼容旧标签 bird）相加赋给 bird_confidence。",
+      params: [["类别 1", "housesparrow（家麻雀）"], ["类别 2", "roseringedparakeet（红领绿鹦鹉）"], ["类别 3", "noise"], ["合并公式", "bird = p(house) + p(parakeet)"]],
+      notes: ["固件里的 bird_confidence 是两个鸟种之和，因此后面 0.85 阈值意味着模型对「这两个物种之一」非常确信。", "找不到鸟标签或 noise 标签会直接返回 -1 并打印错误，本次窗口不更新分类结果。"],
+      paths: ["main/bird_ai/ei_inference.cpp:79-110", "bird-sound-cpp-mcu-v2/model-parameters/model_variables.h:49"], next: "smooth"
+    },
+    {
+      id: "smooth", cat: "out", tag: "EMA · 置信平滑", title: "EMA 平滑（α = 0.55）", sub: "0.55×本次 + 0.45×上次，首次直接初始化",
+      summary: "对 bird 和 noise 分别做指数滑动平均，首次有效分类直接用当前值初始化（s_cls_valid 标记），之后按 0.55/0.45 加权更新。",
+      params: [["平滑系数", "0.55"], ["首次策略", "直接赋当前 raw 值"], ["静音窗是否参与", "参与（raw=0/1）"], ["网页显示值", "平滑后的 s_bird_conf"]],
+      notes: ["单个孤立窗跳到 0.9 时，若平滑前值是 0，平滑后约 0.495，仍低于状态机的 0.58 平滑门槛，进一步防单窗尖峰。"],
+      paths: ["main/main.c:114", "main/main.c:805-815", "main/main.c:820-827"], next: "decision"
+    },
+    {
+      id: "decision", cat: "out", tag: "STATE · 状态机与输出", title: "bird_decision + 灯环/网页", sub: "4 条件连续 2 窗进 · 强噪 1 窗快退 / 2 窗慢退",
+      summary: "纯 C 状态机根据 raw 与 smooth 两组置信度判定 detected。为真时通过互斥锁更新 s_bird_detected，audio_task 每 100ms 推送给网页并调 led_update_detection(true) 让灯环全亮。",
+      params: [["进入阈值", "raw≥0.85、smooth≥0.58、margin≥0.16/0"], ["进入确认", "连续 2 窗（bird_count≥2）"], ["立即退出", "raw_noise≥0.85 或 raw_bird≤0.35"], ["慢速退出", "noise 三条件之一连续 2 窗"], ["输出动作", "灯环全亮 + SSE 推送（100ms）"]],
+      notes: ["定位模式（默认）不跑此状态机，灯效跟随声源方向而非鸟叫结果。", "串口每次推理打印 ei_ch、window_rms、gain、gate=silence/model、state=bird/noise 便于现场排查。"],
+      paths: ["main/bird_ai/bird_decision.c:1-52", "main/main.c:817-838", "main/main.c:1200-1211"], next: null
+    }
+  ];
+
+  var currentPipeId = "chan";
+  var pipeFilter = "all";
+
+  function findPipe(id) {
+    for (var i = 0; i < PIPE_NODES.length; i++) if (PIPE_NODES[i].id === id) return PIPE_NODES[i];
+    return PIPE_NODES[0];
+  }
+
+  function renderPipe() {
+    var grid = $("#pipe-grid");
+    grid.innerHTML = "";
+    var sel = findPipe(currentPipeId);
+    var neighborIds = [sel.next];
+    PIPE_NODES.forEach(function (n) { if (n.next === sel.id) neighborIds.push(n.id); });
+
+    PIPE_NODES.forEach(function (n) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "pipe-node";
+      var visible = pipeFilter === "all" || n.cat === pipeFilter;
+      b.classList.toggle("is-dim", !visible);
+      b.classList.toggle("is-related", neighborIds.indexOf(n.id) >= 0);
+      b.setAttribute("aria-pressed", n.id === currentPipeId ? "true" : "false");
+      b.dataset.pid = n.id;
+      b.innerHTML = '<span class="p-tag"></span><span class="p-title"></span><span class="p-sub"></span>';
+      $(".p-tag", b).textContent = n.tag;
+      $(".p-title", b).textContent = n.title;
+      $(".p-sub", b).textContent = n.sub;
+      b.addEventListener("click", function () { selectPipe(n.id); });
+      grid.appendChild(b);
+    });
+
+    $("#insp-tag").textContent = sel.tag;
+    $("#insp-title").textContent = sel.title;
+    $("#insp-summary").textContent = sel.summary;
+    $("#insp-params").innerHTML = sel.params.map(function (kv) {
+      return "<li><span></span><b></b></li>";
+    }).join("");
+    $$("#insp-params li").forEach(function (li, idx) {
+      $("span", li).textContent = sel.params[idx][0];
+      $("b", li).textContent = sel.params[idx][1];
+    });
+    $("#insp-notes").innerHTML = sel.notes.map(function (t) { var li = document.createElement("li"); li.textContent = t; return li.outerHTML; }).join("");
+    $("#insp-paths").innerHTML = sel.paths.map(function (p) {
+      var fileOnly = p.split(":")[0];
+      return '<div class="path-row"><code></code><button type="button" class="btn btn-sm btn-ghost" data-copy="' + fileOnly + '">复制路径</button></div>';
+    }).join("");
+    $$("#insp-paths .path-row").forEach(function (row, idx) {
+      $("code", row).textContent = sel.paths[idx];
+      $("[data-copy]", row).addEventListener("click", function () { copyText(fileOnlyFromPath(sel.paths[idx])); });
+    });
+
+    var idx = PIPE_NODES.indexOf(sel);
+    $("#insp-prev").disabled = idx <= 0;
+    $("#insp-next").disabled = idx >= PIPE_NODES.length - 1;
+  }
+  function fileOnlyFromPath(p) { return p.split(":")[0]; }
+
+  function selectPipe(id) { currentPipeId = id; renderPipe(); }
+
+  $$("#pipe-filters .chip").forEach(function (b) {
+    b.addEventListener("click", function () {
+      pipeFilter = b.dataset.pfilter;
+      $$("#pipe-filters .chip").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+      renderPipe();
+    });
+  });
+  $("#insp-prev").addEventListener("click", function () {
+    var i = PIPE_NODES.findIndex(function (n) { return n.id === currentPipeId; });
+    if (i > 0) selectPipe(PIPE_NODES[i - 1].id);
+  });
+  $("#insp-next").addEventListener("click", function () {
+    var i = PIPE_NODES.findIndex(function (n) { return n.id === currentPipeId; });
+    if (i >= 0 && i < PIPE_NODES.length - 1) selectPipe(PIPE_NODES[i + 1].id);
+  });
+
+  /* ---------- 模型标签聚合 ---------- */
+  var labelVals = { s: 45, p: 30, n: 25 };
+  var lastLabelEdit = "s";
+  function normalizeLabels(changed) {
+    var s = labelVals.s, p = labelVals.p, n = labelVals.n;
+    var total = s + p + n;
+    if (total <= 0) { s = 0; p = 0; n = 100; }
+    else {
+      var scale = 100 / total;
+      if (changed === "s") {
+        p = Math.round(p * scale); n = 100 - Math.round(s * scale) - p;
+        s = 100 - p - n;
+      } else if (changed === "p") {
+        s = Math.round(s * scale); n = 100 - Math.round(p * scale) - s;
+        p = 100 - s - n;
+      } else {
+        s = Math.round(s * scale); p = 100 - Math.round(n * scale) - s;
+        n = 100 - s - p;
+      }
+    }
+    labelVals = { s: Math.max(0, s), p: Math.max(0, p), n: Math.max(0, n) };
+    renderLabels();
+  }
+  function renderLabels() {
+    $("#lbl-sparrow").value = labelVals.s;
+    $("#lbl-parakeet").value = labelVals.p;
+    $("#lbl-noise").value = labelVals.n;
+    $("#lbl-sparrow-out").textContent = labelVals.s + "%";
+    $("#lbl-parakeet-out").textContent = labelVals.p + "%";
+    $("#lbl-noise-out").textContent = labelVals.n + "%";
+    var bird = labelVals.s + labelVals.p;
+    $("#agg-bird").textContent = bird + "%";
+    $("#agg-noise").textContent = labelVals.n + "%";
+    $("#agg-pred").textContent = bird > labelVals.n ? "0 (bird)" : "1 (noise)";
+    $("#agg-pred").style.color = bird > labelVals.n ? "var(--green)" : "var(--rose)";
+  }
+  $("#lbl-sparrow").addEventListener("input", function () { labelVals.s = Number(this.value); normalizeLabels("s"); });
+  $("#lbl-parakeet").addEventListener("input", function () { labelVals.p = Number(this.value); normalizeLabels("p"); });
+  $("#lbl-noise").addEventListener("input", function () { labelVals.n = Number(this.value); normalizeLabels("n"); });
+
+  /* ---------- MFCC 流程 ---------- */
+  var MFCC_STEPS = [
+    { t: "20ms 分帧", s: "320 点/帧 · 步长 20ms", d: "2.0 秒（32000 点）按 20ms 帧长、20ms 帧移（无重叠）切帧，共 (32000-320)/320 + 1 = 99 帧。出处：model_variables.h:60-61。" },
+    { t: "预加重 0.98", s: "提升高频鸟叫泛音", d: "预加重系数 pre_cof = 0.98，并带 pre_shift=1，平衡高低频动态范围，突出鸟鸣的高频细节。出处：model_variables.h:67-68。" },
+    { t: "256 点 FFT", s: "win_size 101 · 频域功率", d: "每帧做 256 点 FFT（win_size 101），把时域波形转成频谱能量分布。MFCC 最低频率设为 300Hz（high_frequency=0 表示到奈奎斯特 8kHz）。出处：model_variables.h:62-66。" },
+    { t: "32 梅尔滤波", s: "32 个 Mel 三角滤波器", d: "256 点 FFT 频谱经 32 个梅尔刻度滤波器组加权求和取对数，再离散余弦变换（DCT）压缩，每帧留下 13 个倒谱系数（num_cepstral=13）。出处：model_variables.h:59,62。" },
+    { t: "1287 维 → CNN", s: "99×13 → INT8 1D CNN", d: "99 帧 × 13 系数展平成 1287 维向量，送入 Edge Impulse 导出的 INT8 量化 1D 卷积神经网络，经 softmax 输出 3 类概率。出处：model_metadata.h:91、model_variables.h:147。" }
+  ];
+  function renderMfccDetail(idx) {
+    $$("#mfcc-flow .mfcc-step").forEach(function (b, i) { b.setAttribute("aria-pressed", i === idx ? "true" : "false"); });
+    $("#mfcc-detail").textContent = MFCC_STEPS[idx].d;
+  }
+  (function initMfcc() {
+    var wrap = $("#mfcc-flow");
+    MFCC_STEPS.forEach(function (st, i) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "mfcc-step";
+      b.setAttribute("aria-pressed", i === 0 ? "true" : "false");
+      b.innerHTML = "<b></b><span></span>";
+      $("b", b).textContent = st.t;
+      $("span", b).textContent = st.s;
+      b.addEventListener("click", function () { renderMfccDetail(i); });
+      wrap.appendChild(b);
+    });
+    renderMfccDetail(0);
+  })();
+
+  /* ---------- 网络边界场景 ---------- */
+  var NET_INFO = {
+    ok: "<strong>联网正常：</strong>MFCC、INT8 推理、AGC、FIR、状态机全部在 ESP32-S3 本地执行。Wi-Fi 仅把平滑后的置信度和 detected 状态每 100ms 通过 SSE 推给网页（main/main.c:1181,1210）。",
+    drop: "<strong>运行中断网：识别照常运行！</strong>音频任务、抽取、AGC、模型推理和灯环全亮完全不依赖网络。只是 wifi_server_push_data 推不到远端浏览器（设备侧 Wi-Fi 若未重连上也不会卡死音频任务）。恢复 Wi-Fi 后重新打开 http://&lt;设备IP&gt; 即可继续看。",
+    boot: "<strong>开机无路由器：会等「连上」或「重试失败」之后才启动音频任务。</strong>main.c:1318 先调用 wifi_server_init()，内部 xEventGroupWaitBits(..., WIFI_CONNECTED_BIT | WIFI_FAIL_BIT, portMAX_DELAY) 阻塞等待。wifi_server.c 设置了 WIFI_MAX_RETRY = 3，达到重试上限会置 WIFI_FAIL_BIT 放行启动。所以不是永久死等，但冷启动识别会比纯离线固件晚数秒到十几秒。"
+  };
+  function renderNet(key) {
+    $("#net-result").innerHTML = NET_INFO[key];
+    $$("#net-scenes .chip").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.net === key ? "true" : "false"); });
+  }
+  $$("#net-scenes .chip").forEach(function (b) { b.addEventListener("click", function () { renderNet(b.dataset.net); }); });
+
+  /* ---------- FIR 抗混叠实验室 ---------- */
+  var TAPS = [-0.0023130, -0.0108148, -0.0158521, 0.0385116, 0.1783608, 0.3121075,
+               0.3121075, 0.1783608, 0.0385116, -0.0158521, -0.0108148, -0.0023130];
+  var FS_IN = 48000, FS_OUT = 16000;
+
+  function firMag(freqHz) {
+    var re = 0, im = 0;
+    for (var k = 0; k < TAPS.length; k++) {
+      var w = -2 * Math.PI * freqHz * k / FS_IN;
+      re += TAPS[k] * Math.cos(w);
+      im += TAPS[k] * Math.sin(w);
+    }
+    return Math.sqrt(re * re + im * im);
+  }
+  function foldFreq(fin) {
+    var m = ((fin % FS_OUT) + FS_OUT) % FS_OUT;
+    return m > FS_OUT / 2 ? FS_OUT - m : m;
+  }
+
+  function drawFir() {
+    var fin = Number($("#fir-freq").value);
+    var mag = firMag(fin);
+    var fold = foldFreq(fin);
+    var db = mag > 1e-6 ? (20 * Math.log10(mag)).toFixed(1) : "-∞";
+    $("#fir-freq-out").textContent = fin.toFixed(0) + " Hz";
+    $("#fir-gain").textContent = mag < 0.001 ? mag.toFixed(4) : mag.toFixed(3);
+    $("#fir-db").textContent = "衰减约 " + db + " dB";
+    $("#fir-fold").textContent = fold.toFixed(0) + " Hz";
+    $("#fir-resid").textContent = (mag * 100).toFixed(mag * 100 < 1 ? 2 : 1) + "%";
+
+    var verdict = "";
+    if (fin <= 7000) {
+      verdict = "<strong>通带内信号（f_in = " + fin + "Hz）：</strong>频率在 8kHz 以内，折叠位置仍是 " + fold.toFixed(0) + "Hz 本身，不会被混叠；滤波器增益约 " + (mag * 100).toFixed(1) + "%，基本原样保留。";
+    } else if (fin < 8000) {
+      verdict = "<strong>8kHz 临界过渡区：</strong>接近 16kHz 奈奎斯特频率，12 阶 FIR 对 8kHz 衰减有限（当前 " + (20 * Math.log10(mag)).toFixed(1) + " dB），这是 12 阶短滤波器的物理折中。";
+    } else {
+      verdict = "<strong>高于 8kHz 的混叠源（f_in = " + fin + "Hz）：</strong>若不滤波直接 3 取 1，它会以 <b>100% 幅度</b>假扮成 <b>" + fold.toFixed(0) + "Hz</b> 低频声音混进模型；经过这 12 阶 FIR 后，残余幅度被压到约 <b>" + (mag * 100).toFixed(2) + "%</b>。因此它不是被「移到了别的频率」，而是「先衰减、再把剩下的折叠过去」。";
+    }
+    $("#fir-verdict").innerHTML = verdict;
+
+    var s = setupCanvas($("#fir-canvas"), 340);
+    var ctx = s.ctx, W = s.w, H = s.h;
+    var L = 46, R = 46, T = 24, B = 34;
+    var pw = W - L - R, ph = H - T - B;
+    var x = function (f) { return L + (f / 24000) * pw; };
+
+    // 0~8kHz 奈奎斯特区背景
+    ctx.fillStyle = "rgba(77,227,209,0.07)";
+    ctx.fillRect(x(0), T, x(8000) - x(0), ph);
+    ctx.fillStyle = cssVar("--subtle");
+    ctx.font = "11px " + cssVar("--font-sans");
+    ctx.fillText("输出可见频带 0~8kHz", x(200), T + 15);
+
+    ctx.strokeStyle = cssVar("--line");
+    ctx.fillStyle = cssVar("--subtle");
+    ctx.font = "11px " + cssVar("--font-mono");
+    [0, 4000, 8000, 12000, 16000, 20000, 24000].forEach(function (f) {
+      ctx.beginPath(); ctx.moveTo(x(f), T); ctx.lineTo(x(f), T + ph); ctx.stroke();
+      ctx.fillText((f / 1000) + "k", x(f) - 8, H - 12);
+    });
+    [0, 0.25, 0.5, 0.75, 1.0].forEach(function (v) {
+      var y = T + ph * (1 - v);
+      ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + pw, y); ctx.stroke();
+      ctx.fillText(v.toFixed(2), 4, y + 4);
+    });
+
+    // 幅频曲线（线性幅度）
+    ctx.strokeStyle = cssVar("--cyan");
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (var i = 0; i <= 600; i++) {
+      var f = (i / 600) * 24000;
+      var m = Math.min(1, firMag(f));
+      var px = x(f), py = T + ph * (1 - m);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.lineWidth = 1;
+
+    // 输入干扰线
+    var fx = x(fin);
+    ctx.strokeStyle = cssVar("--amber");
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(fx, T); ctx.lineTo(fx, T + ph); ctx.stroke();
+
+    // 连线到折叠位置
+    var foldX = x(fold), foldY = T + ph * (1 - Math.min(1, mag));
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = cssVar("--rose");
+    ctx.beginPath(); ctx.moveTo(fx, T + 8); ctx.lineTo(foldX, T + 8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(foldX, T); ctx.lineTo(foldX, T + ph); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineWidth = 1;
+
+    ctx.fillStyle = cssVar("--rose");
+    ctx.beginPath(); ctx.arc(foldX, foldY, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = cssVar("--rose");
+    ctx.font = "11px " + cssVar("--font-sans");
+    var labelX = Math.min(W - 130, Math.max(L, foldX + 8));
+    ctx.fillText("折叠后 " + fold.toFixed(0) + "Hz", labelX, Math.max(T + 12, foldY - 10));
+  }
+  $("#fir-freq").addEventListener("input", drawFir);
+  $$("[data-fir-tone]").forEach(function (b) {
+    b.addEventListener("click", function () { $("#fir-freq").value = b.dataset.firTone; drawFir(); });
+  });
+
+  /* ---------- 选麦与 AGC ---------- */
+  var chRms = [0.0100, 0.0090, 0.0110, 0.0085];
+  var committedCh = 2;      // s_ei_src_ch
+  var curGain = 1.0;        // s_ei_gain
+  var gainHist = [];
+  var agcPlayTimer = null;
+
+  /* 与 main.c choose_ei_channel 完全一致 */
+  function chooseChannel(rmsArr, current) {
+    var n = rmsArr.length;
+    var bestIdx = 0, bestVal = n > 0 ? rmsArr[0] : 0;
+    for (var i = 1; i < n; i++) {
+      if (rmsArr[i] > bestVal) { bestVal = rmsArr[i]; bestIdx = i; }
+    }
+    if (current >= 0 && current < n && rmsArr[current] > 0.0 && bestVal < rmsArr[current] * 1.35) {
+      return { next: current, bestIdx: bestIdx, bestVal: bestVal, switched: false, ratio: rmsArr[current] > 0 ? bestVal / rmsArr[current] : 0 };
+    }
+    return { next: bestIdx, bestIdx: bestIdx, bestVal: bestVal, switched: bestIdx !== current, ratio: rmsArr[current] > 0 ? bestVal / rmsArr[current] : 0 };
+  }
+
+  function agcTargets(srcRms) {
+    var target = srcRms >= 0.0012 ? (0.045 / srcRms) : 1.0;
+    var rawTarget = target;
+    if (target < 0.70) target = 0.70;
+    if (target > 6.00) target = 6.00;
+    return { rawTarget: rawTarget, clamped: target };
+  }
+
+  function renderAgc() {
+    for (var i = 0; i < 4; i++) {
+      $("#ch-r-" + i).value = chRms[i];
+      $("#ch-r-" + i + "-out").textContent = chRms[i].toFixed(4);
+      $("#ch-val-" + i).textContent = chRms[i].toFixed(4);
+      $("#ch-db-" + i).textContent = (20 * Math.log10(chRms[i])).toFixed(1) + " dBFS";
+      $('[data-ch-box="' + i + '"]').style.borderColor = i === committedCh ? "var(--cyan)" : "var(--line)";
+    }
+
+    var choice = chooseChannel(chRms, committedCh);
+    var t = agcTargets(chRms[committedCh]);
+    $("#agc-raw-gain").textContent = t.rawTarget.toFixed(2) + "×";
+    $("#agc-clamp-gain").textContent = t.clamped.toFixed(2) + "×";
+    $("#agc-cur-gain").textContent = curGain.toFixed(2) + "×";
+    var outRms = chRms[committedCh] * curGain;
+    $("#agc-out-rms").textContent = outRms.toFixed(4);
+    $("#agc-out-note").textContent = chRms[committedCh] < 0.0012 ? "源 RMS < 0.0012，目标增益收敛到 1.0" : (outRms > 0.5 ? "信号很强，注意 32767 饱和截断" : "目标 RMS = 0.045（源很响时按 0.70 下限压）");
+
+    var chTxt = choice.switched
+      ? "若现在开新窗口：会切到 CH" + choice.next + "（最强/当前 = " + choice.ratio.toFixed(2) + " ≥ 1.35）。"
+      : (choice.bestIdx !== committedCh
+          ? "虽然 CH" + choice.bestIdx + " 当前 RMS 最大，但最强/当前比仅 " + choice.ratio.toFixed(2) + "（< 1.35 回差），选通逻辑选择保持 CH" + committedCh + " 不动。"
+          : "CH" + committedCh + " 本身就是当前最强麦（最强/当前 = " + choice.ratio.toFixed(2) + "）。");
+    $("#ch-verdict").innerHTML = "<strong>当前窗口固定使用：CH" + committedCh + "（src_rms = " + chRms[committedCh].toFixed(4) + "）。</strong>" + chTxt;
+    drawAgc();
+  }
+
+  function stepAgcFrame() {
+    var src = chRms[committedCh];
+    var target = agcTargets(src).clamped;
+    curGain = 0.09 * target + 0.91 * curGain;
+    gainHist.push(curGain);
+    if (gainHist.length > 160) gainHist.shift();
+  }
+
+  function drawAgc() {
+    var s = setupCanvas($("#agc-canvas"), 210);
+    var ctx = s.ctx, W = s.w, H = s.h;
+    var L = 36, R = 14, T = 16, B = 26;
+    var pw = W - L - R, ph = H - T - B;
+    ctx.strokeStyle = cssVar("--line");
+    ctx.fillStyle = cssVar("--subtle");
+    ctx.font = "11px " + cssVar("--font-mono");
+    [0, 2, 4, 6].forEach(function (v) {
+      var y = T + ph * (1 - v / 6);
+      ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + pw, y); ctx.stroke();
+      ctx.fillText(v + "x", 4, y + 4);
+    });
+    ctx.fillText("帧（每帧 21.33ms，最多显示 160 帧 ≈ 3.4s）", L, H - 7);
+
+    // 目标线
+    var target = agcTargets(chRms[committedCh]).clamped;
+    var ty = T + ph * (1 - target / 6);
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = cssVar("--amber");
+    ctx.beginPath(); ctx.moveTo(L, ty); ctx.lineTo(L + pw, ty); ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (gainHist.length > 0) {
+      ctx.strokeStyle = cssVar("--cyan");
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      gainHist.forEach(function (g, i) {
+        var px = L + (i / 159) * pw;
+        var py = T + ph * (1 - Math.min(6, g) / 6);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+      ctx.lineWidth = 1;
+    }
+  }
+
+  for (var ci = 0; ci < 4; ci++) {
+    (function (idx) {
+      $("#ch-r-" + idx).addEventListener("input", function () {
+        chRms[idx] = Number(this.value);
+        renderAgc();
+      });
+    })(ci);
+  }
+  $("#agc-new-win").addEventListener("click", function () {
+    committedCh = chooseChannel(chRms, committedCh).next;
+    renderAgc();
+  });
+  $("#agc-step").addEventListener("click", function () {
+    stopAgcPlay();
+    if (gainHist.length === 0) gainHist.push(curGain);
+    stepAgcFrame();
+    renderAgc();
+  });
+  function stopAgcPlay() {
+    if (agcPlayTimer) { clearInterval(agcPlayTimer); agcPlayTimer = null; }
+    $("#agc-play").textContent = "自动播放 2 秒增益收敛";
+  }
+  $("#agc-play").addEventListener("click", function () {
+    if (agcPlayTimer) { stopAgcPlay(); return; }
+    stopAgcPlay();
+    gainHist = [curGain];
+    var frames = 0;
+    $("#agc-play").textContent = "停止播放";
+    agcPlayTimer = setInterval(function () {
+      stepAgcFrame();
+      renderAgc();
+      frames++;
+      if (frames >= 94) stopAgcPlay();
+    }, 28);
+  });
+
+  $$("[data-agc-preset]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      stopAgcPlay();
+      var p = b.dataset.agcPreset;
+      if (p === "close") { chRms = [0.0100, 0.0104, 0.0108, 0.0102]; committedCh = 0; curGain = agcTargets(chRms[0]).clamped; }
+      if (p === "switch") { chRms = [0.0100, 0.0105, 0.0112, 0.0200]; curGain = agcTargets(chRms[committedCh]).clamped; }
+      if (p === "weak") { chRms = [0.0020, 0.0098, 0.0022, 0.0019]; committedCh = 1; curGain = 1.0; }
+      if (p === "floor") { chRms = [0.0006, 0.0008, 0.0007, 0.0005]; committedCh = 1; }
+      gainHist = [];
+      for (var k = 0; k < 50; k++) stepAgcFrame();
+      renderAgc();
+    });
+  });
+
+  /* ---------- 鸟叫状态机模拟器 ---------- */
+  var birdSim = Core.createSimState();
+  var birdHistory = [];
+  var birdTimer = null;
+
+  function buildRing() {
+    var g = $("#bird-ring-leds");
+    var html = "";
+    for (var i = 0; i < 16; i++) {
+      var a = (i / 16) * Math.PI * 2 - Math.PI / 2;
+      var cx = 50 + 36 * Math.cos(a), cy = 50 + 36 * Math.sin(a);
+      html += '<circle class="led" data-i="' + i + '" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="4.5" fill="' + cssVar("--surface-3") + '"/>';
+    }
+    g.innerHTML = html;
+  }
+
+  function updateRing(isBird) {
+    $$("#bird-ring-leds .led").forEach(function (c) {
+      c.setAttribute("fill", isBird ? cssVar("--green") : cssVar("--surface-3"));
+    });
+    if (isBird) $(".ring-viz").style.filter = "drop-shadow(0 0 10px rgba(110,231,168,.55))";
+    else $(".ring-viz").style.filter = "none";
+  }
+
+  function currentJobInputs() {
+    var bird = Number($("#d-bird").value);
+    var noise = Number($("#d-noise").value);
+    var rms = $("#d-silence").checked ? 0.0008 : Number($("#d-rms").value);
+    return { rawBird: bird, rawNoise: noise, windowRms: rms };
+  }
+
+  function renderBirdLiveGates() {
+    // 展示「若用当前滑块参数喂下一窗」的预览，或最近一次结果
+    var job = currentJobInputs();
+    var preview = simulatePreview(job);
+    $("#bird-gates").innerHTML = (preview.silenceGated ? preview.conds : (preview.prevDetected || preview.detected ? preview.exitConds : preview.conds)).map(function (c) {
+      return '<div class="gate-item ' + (c.pass ? "pass" : "fail") + '"><span></span><b>' + (c.pass ? "✓ 满足" : "✗ 未满足") + '</b></div>';
+    }).join("");
+    $$("#bird-gates .gate-item span").forEach(function (sp, i) {
+      var list = preview.silenceGated ? preview.conds : (preview.prevDetected || preview.detected ? preview.exitConds : preview.conds);
+      sp.textContent = list[i].label;
+    });
+  }
+
+  function simulatePreview(job) {
+    var clone = {
+      decision: { bird_count: birdSim.decision.bird_count, noise_count: birdSim.decision.noise_count, detected: birdSim.decision.detected },
+      cls_valid: birdSim.cls_valid,
+      bird_smooth: birdSim.bird_smooth,
+      noise_smooth: birdSim.noise_smooth
+    };
+    return Core.stepInferenceWindow(clone, job);
+  }
+
+  function feedBird(job) {
+    var r = Core.stepInferenceWindow(birdSim, job);
+    birdHistory.push(r);
+    if (birdHistory.length > 80) birdHistory.shift();
+    renderBirdState(r);
+    renderBirdTable();
+    renderBirdLiveGates();
+    drawBird();
+  }
+
+  function renderBirdState(r) {
+    var box = $("#bird-state-box");
+    box.classList.toggle("is-bird", r ? r.detected : birdSim.decision.detected);
+    box.classList.toggle("is-noise", !(r ? r.detected : birdSim.decision.detected));
+    var det = r ? r.detected : birdSim.decision.detected;
+    var bc = r ? r.birdCount : birdSim.decision.bird_count;
+    var nc = r ? r.noiseCount : birdSim.decision.noise_count;
+    $("#bird-state-title").textContent = det ? "BIRD · 检测到鸟叫（灯环全亮）" : "NOISE · 未检测到鸟叫";
+    $("#bird-state-sub").textContent = (det ? "led_update_detection(true) · " : "灯环熄灭 · ") + "bird_count = " + bc + " · noise_count = " + nc + " · smooth_bird = " + (birdSim.cls_valid ? birdSim.bird_smooth.toFixed(3) : "—");
+    $("#bird-explain").textContent = r ? r.reason : "初始状态就绪。调好右侧参数后点「喂入 1 个窗口」，或直接点上方场景按钮观看自动推演。";
+    updateRing(det);
+  }
+
+  function renderBirdTable() {
+    var tb = $("#bird-tbody");
+    if (!birdHistory.length) {
+      tb.innerHTML = '<tr><td colspan="8" style="color:var(--subtle)">尚未喂入窗口</td></tr>';
+      return;
+    }
+    tb.innerHTML = birdHistory.slice(-30).reverse().map(function (h, revIdx) {
+      var idx = birdHistory.length - revIdx;
+      return "<tr>" +
+        "<td>" + idx + "</td>" +
+        "<td>" + (h.silenceGated ? '<span class="badge badge-warn">silence</span>' : '<span class="badge badge-cyan">model</span>') + "</td>" +
+        "<td>" + h.birdC.toFixed(2) + "</td>" +
+        "<td><b>" + h.birdSmooth.toFixed(3) + "</b></td>" +
+        "<td>" + h.noiseSmooth.toFixed(2) + "</td>" +
+        "<td>" + h.birdCount + "</td>" +
+        "<td>" + h.noiseCount + "</td>" +
+        "<td>" + (h.detected ? '<span class="badge badge-ok">bird</span>' : '<span class="badge">noise</span>') + "</td>" +
+        "</tr>";
+    }).join("");
+  }
+
+  function drawBird() {
+    var canvas = $("#bird-canvas");
+    if (!canvas || !canvas.clientWidth) return;
+    var s = setupCanvas(canvas, 340);
+    var ctx = s.ctx, W = s.w, H = s.h;
+    var L = 36, R = 16, T = 18, B = 28;
+    var pw = W - L - R, ph = H - T - B;
+    var n = Math.max(8, birdHistory.length);
+
+    ctx.strokeStyle = cssVar("--line");
+    ctx.fillStyle = cssVar("--subtle");
+    ctx.font = "11px " + cssVar("--font-mono");
+    [0, 0.35, 0.58, 0.85, 1].forEach(function (v) {
+      var y = T + ph * (1 - v);
+      ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + pw, y); ctx.stroke();
+      ctx.fillText(v.toFixed(2), 2, y + 4);
+    });
+
+    // detected 区间底色
+    for (var i = 0; i < birdHistory.length; i++) {
+      if (birdHistory[i].detected) {
+        var x0 = L + ((i - 0.5) / (n - 1)) * pw;
+        var x1 = L + ((i + 0.5) / (n - 1)) * pw;
+        ctx.fillStyle = "rgba(110,231,168,0.16)";
+        ctx.fillRect(Math.max(L, x0), T, Math.min(L + pw, x1) - Math.max(L, x0), ph);
+      }
+    }
+
+    if (birdHistory.length === 0) {
+      ctx.fillStyle = cssVar("--subtle");
+      ctx.font = "14px " + cssVar("--font-sans");
+      ctx.fillText("暂无曲线 · 点击场景按钮或「喂入 1 个窗口」开始", L + 20, T + ph / 2);
+      return;
+    }
+
+    var pxAt = function (i) { return n === 1 ? L + pw / 2 : L + (i / (n - 1)) * pw; };
+    var pyAt = function (v) { return T + ph * (1 - v); };
+
+    // 参考虚线 0.85 和 0.58 用淡色标出
+    ctx.setLineDash([3, 4]);
+    ctx.strokeStyle = cssVar("--amber");
+    ctx.beginPath(); ctx.moveTo(L, pyAt(0.85)); ctx.lineTo(L + pw, pyAt(0.85)); ctx.stroke();
+    ctx.strokeStyle = cssVar("--cyan");
+    ctx.beginPath(); ctx.moveTo(L, pyAt(0.58)); ctx.lineTo(L + pw, pyAt(0.58)); ctx.stroke();
+    ctx.setLineDash([]);
+
+    function plotLine(getter, color, width, dashed) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      if (dashed) ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      birdHistory.forEach(function (h, idx) {
+        var x = pxAt(idx), y = pyAt(getter(h));
+        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.lineWidth = 1;
+    }
+    plotLine(function (h) { return h.noiseSmooth; }, cssVar("--rose"), 1.4, true);
+    plotLine(function (h) { return h.birdC; }, cssVar("--blue"), 1.3, true);
+    plotLine(function (h) { return h.birdSmooth; }, cssVar("--cyan"), 2.6, false);
+
+    birdHistory.forEach(function (h, idx) {
+      ctx.fillStyle = h.silenceGated ? cssVar("--amber") : cssVar("--blue");
+      ctx.beginPath(); ctx.arc(pxAt(idx), pyAt(h.birdC), 3, 0, Math.PI * 2); ctx.fill();
+    });
+
+    ctx.fillStyle = cssVar("--subtle");
+    ctx.font = "11px " + cssVar("--font-sans");
+    ctx.fillText("窗口序号 →（每个窗口代表 2.0s 音频）", L, H - 8);
+  }
+
+  function resetBirdSim(clearExplain) {
+    stopBirdAuto();
+    birdSim = Core.createSimState();
+    birdHistory = [];
+    renderBirdState(null);
+    renderBirdTable();
+    renderBirdLiveGates();
+    drawBird();
+  }
+
+  function stopBirdAuto() {
+    if (birdTimer) { clearInterval(birdTimer); birdTimer = null; }
+    $("#bird-stop").disabled = true;
+  }
+
+  $("#d-bird").addEventListener("input", function () {
+    if ($("#d-link").checked) {
+      $("#d-noise").value = (1 - Number(this.value)).toFixed(2);
+    }
+    $("#d-bird-out").textContent = Number($("#d-bird").value).toFixed(2);
+    $("#d-noise-out").textContent = Number($("#d-noise").value).toFixed(2);
+    renderBirdLiveGates();
+  });
+  $("#d-noise").addEventListener("input", function () {
+    $("#d-bird").value = (1 - Number(this.value)).toFixed(2);
+    $("#d-bird-out").textContent = Number($("#d-bird").value).toFixed(2);
+    $("#d-noise-out").textContent = Number($("#d-noise").value).toFixed(2);
+    renderBirdLiveGates();
+  });
+  $("#d-link").addEventListener("change", function () {
+    if (this.checked) {
+      $("#d-noise").value = (1 - Number($("#d-bird").value)).toFixed(2);
+      $("#d-noise-out").textContent = Number($("#d-noise").value).toFixed(2);
+      renderBirdLiveGates();
+    }
+  });
+  $("#d-rms").addEventListener("input", function () {
+    $("#d-rms-out").textContent = Number(this.value).toFixed(4);
+    renderBirdLiveGates();
+  });
+  $("#d-silence").addEventListener("change", renderBirdLiveGates);
+
+  $("#bird-feed").addEventListener("click", function () { stopBirdAuto(); feedBird(currentJobInputs()); });
+  $("#bird-feed2").addEventListener("click", function () { stopBirdAuto(); feedBird(currentJobInputs()); feedBird(currentJobInputs()); });
+  $("#bird-reset").addEventListener("click", function () { resetBirdSim(true); });
+  $("#bird-stop").addEventListener("click", stopBirdAuto);
+
+  var BIRD_PRESETS = {
+    wind: [
+      { rawBird: 0.15, rawNoise: 0.85, windowRms: 0.01 },
+      { rawBird: 0.92, rawNoise: 0.08, windowRms: 0.03 },
+      { rawBird: 0.25, rawNoise: 0.75, windowRms: 0.02 },
+      { rawBird: 0.10, rawNoise: 0.90, windowRms: 0.008 }
+    ],
+    sustained: [
+      { rawBird: 0.90, rawNoise: 0.10, windowRms: 0.02 },
+      { rawBird: 0.91, rawNoise: 0.09, windowRms: 0.022 },
+      { rawBird: 0.88, rawNoise: 0.12, windowRms: 0.021 },
+      { rawBird: 0.92, rawNoise: 0.08, windowRms: 0.02 }
+    ],
+    border: [
+      { rawBird: 0.80, rawNoise: 0.20, windowRms: 0.02 },
+      { rawBird: 0.80, rawNoise: 0.20, windowRms: 0.02 },
+      { rawBird: 0.80, rawNoise: 0.20, windowRms: 0.02 },
+      { rawBird: 0.82, rawNoise: 0.18, windowRms: 0.02 }
+    ],
+    fastexit: [
+      { rawBird: 0.92, rawNoise: 0.08, windowRms: 0.02 },
+      { rawBird: 0.93, rawNoise: 0.07, windowRms: 0.02 },
+      { rawBird: 0.90, rawNoise: 0.10, windowRms: 0.02 },
+      { rawBird: 0.08, rawNoise: 0.90, windowRms: 0.05 }
+    ],
+    slowexit: [
+      { rawBird: 0.92, rawNoise: 0.08, windowRms: 0.02 },
+      { rawBird: 0.92, rawNoise: 0.08, windowRms: 0.02 },
+      { rawBird: 0.50, rawNoise: 0.50, windowRms: 0.012 },
+      { rawBird: 0.50, rawNoise: 0.50, windowRms: 0.012 }
+    ],
+    silence: [
+      { rawBird: 0.92, rawNoise: 0.08, windowRms: 0.02 },
+      { rawBird: 0.92, rawNoise: 0.08, windowRms: 0.02 },
+      { rawBird: 0.10, rawNoise: 0.90, windowRms: 0.0007 },
+      { rawBird: 0.10, rawNoise: 0.90, windowRms: 0.0006 }
+    ]
+  };
+
+  $$("[data-bird-preset]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var key = b.dataset.birdPreset;
+      resetBirdSim(true);
+      var seq = BIRD_PRESETS[key];
+      var idx = 0;
+      $("#bird-stop").disabled = false;
+      function nextStep() {
+        if (idx >= seq.length) { stopBirdAuto(); return; }
+        var j = seq[idx++];
+        $("#d-bird").value = j.rawBird;
+        $("#d-noise").value = j.rawNoise;
+        $("#d-rms").value = j.windowRms;
+        $("#d-bird-out").textContent = j.rawBird.toFixed(2);
+        $("#d-noise-out").textContent = j.rawNoise.toFixed(2);
+        $("#d-rms-out").textContent = j.windowRms.toFixed(4);
+        $("#d-silence").checked = j.windowRms < 0.0015;
+        feedBird(j);
+      }
+      nextStep();
+      birdTimer = setInterval(nextStep, 950);
+    });
+  });
+
+  /* ---------- 初始化与 resize ---------- */
+  var resizeTimer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      drawTiming();
+      drawFir();
+      drawAgc();
+      drawBird();
+    }, 100);
+  });
+
+  renderPipe();
+  renderLabels();
+  renderNet("ok");
+  drawFir();
+  curGain = agcTargets(chRms[committedCh]).clamped;
+  renderAgc();
+  drawTiming();
+  buildRing();
+  renderBirdState(null);
+  renderBirdLiveGates();
+  drawBird();
+})();
+</script>
+</body>
+</html>
