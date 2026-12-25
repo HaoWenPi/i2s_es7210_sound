@@ -1,0 +1,2556 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark light">
+<title>i2s_es7210_sound 程序功能与交互式架构分析</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #08111f;
+  --bg-elev: #0e1a2e;
+  --surface: #12213a;
+  --surface-2: #182a46;
+  --surface-3: #203555;
+  --line: #2c4365;
+  --line-strong: #4b6b95;
+  --text: #eef4ff;
+  --muted: #b4c2d8;
+  --subtle: #93a5c0;
+  --cyan: #4de3d1;
+  --cyan-soft: rgba(77, 227, 209, 0.14);
+  --blue: #78b4ff;
+  --blue-soft: rgba(120, 180, 255, 0.15);
+  --amber: #f6c85f;
+  --amber-soft: rgba(246, 200, 95, 0.14);
+  --rose: #ff8fa3;
+  --rose-soft: rgba(255, 143, 163, 0.14);
+  --violet: #c4b5fd;
+  --violet-soft: rgba(196, 181, 253, 0.14);
+  --green: #6ee7a8;
+  --green-soft: rgba(110, 231, 168, 0.14);
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.32);
+  --radius: 18px;
+  --radius-sm: 11px;
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f2f6fc;
+  --bg-elev: #e9f0fa;
+  --surface: #ffffff;
+  --surface-2: #f4f7fc;
+  --surface-3: #e6eef9;
+  --line: #c9d6e8;
+  --line-strong: #8fa7c8;
+  --text: #10213b;
+  --muted: #3e5473;
+  --subtle: #536b8b;
+  --cyan: #007d70;
+  --cyan-soft: rgba(0, 125, 112, 0.11);
+  --blue: #155ec2;
+  --blue-soft: rgba(21, 94, 194, 0.1);
+  --amber: #8b5a00;
+  --amber-soft: rgba(180, 118, 0, 0.13);
+  --rose: #b42346;
+  --rose-soft: rgba(180, 35, 70, 0.1);
+  --violet: #6941c6;
+  --violet-soft: rgba(105, 65, 198, 0.11);
+  --green: #137a47;
+  --green-soft: rgba(19, 122, 71, 0.11);
+  --shadow: 0 16px 40px rgba(28, 52, 92, 0.1);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 86px; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background-image:
+    linear-gradient(to right, rgba(120, 160, 220, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(120, 160, 220, 0.045) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+a { color: var(--blue); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+code, pre, .mono { font-family: var(--font-mono); }
+code {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 0.08em 0.36em;
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+pre {
+  margin: 0;
+  padding: 14px 16px;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text);
+}
+pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+button, input, select { font: inherit; color: inherit; }
+button, .chip, input, select, summary, a { -webkit-tap-highlight-color: transparent; }
+:where(a:any-link, button, input, select, summary):focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: 3px;
+}
+button {
+  min-block-size: 34px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 7px 13px;
+  transition: border-color .16s ease, background-color .16s ease, transform .16s ease;
+}
+button:hover { border-color: var(--line-strong); background: var(--surface-3); }
+button:active { transform: translateY(1px); }
+input[type="search"], select {
+  min-block-size: 38px;
+  border: 1px solid var(--line);
+  background: var(--bg-elev);
+  border-radius: 10px;
+  padding: 7px 11px;
+}
+input[type="range"] { accent-color: var(--cyan); min-block-size: 28px; min-inline-size: 0; inline-size: 100%; }
+input[type="checkbox"] { accent-color: var(--cyan); inline-size: 18px; block-size: 18px; }
+label { font-weight: 550; }
+h1, h2, h3 { line-height: 1.25; margin-top: 0; letter-spacing: -0.015em; }
+h1 { font-size: clamp(2rem, 4.6vw, 3.55rem); margin-bottom: 18px; max-width: 920px; }
+h2 { font-size: clamp(1.45rem, 2.8vw, 2.05rem); margin-bottom: 10px; }
+h3 { font-size: 1.1rem; margin-bottom: 8px; }
+p { margin: 0 0 12px; }
+ul, ol { margin: 8px 0; padding-left: 1.25em; }
+li + li { margin-top: 5px; }
+[hidden] { display: none !important; }
+.sr-only {
+  position: absolute !important;
+  inline-size: 1px !important;
+  block-size: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: -80px;
+  z-index: 1000;
+  background: var(--amber);
+  color: #101820;
+  font-weight: 700;
+  padding: 10px 16px;
+  border-radius: 10px;
+}
+.skip-link:focus { top: 12px; }
+.wrap { width: min(1440px, calc(100% - 40px)); margin-inline: auto; }
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 64px; }
+.brand { display: flex; align-items: center; gap: 11px; font-weight: 750; color: var(--text); text-decoration: none; white-space: nowrap; }
+.brand-badge {
+  inline-size: 34px; block-size: 34px;
+  display: grid; place-items: center;
+  background: var(--cyan-soft); color: var(--cyan);
+  border: 1px solid var(--cyan); border-radius: 10px;
+}
+.brand small { display: block; font-size: 10px; font-weight: 600; color: var(--subtle); letter-spacing: .12em; }
+.topnav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.topnav a { color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 600; padding: 8px 10px; border-radius: 8px; min-block-size: 36px; }
+.topnav a:hover { color: var(--text); background: var(--surface-2); }
+.hero { padding: 58px 0 30px; }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(340px, .85fr); gap: 28px; align-items: stretch; }
+.eyebrow { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; color: var(--cyan); text-transform: uppercase; margin-bottom: 16px; }
+.eyebrow::before { content: ""; inline-size: 24px; block-size: 2px; background: currentColor; }
+.lead { font-size: 1.08rem; color: var(--muted); max-width: 820px; margin-bottom: 22px; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 26px; }
+.btn-ghost { background: transparent; border: 1px solid var(--line-strong); text-decoration: none; display: inline-flex; align-items: center; min-block-size: 42px; color: var(--text); font-weight: 600; padding: 8px 16px; border-radius: 10px; }
+.btn-ghost:hover { background: var(--surface-2); }
+.btn-primary, .btn-ghost.btn-primary { background: var(--cyan); color: #06201c; border: 1px solid var(--cyan); font-weight: 750; }
+.btn-primary:hover, .btn-ghost.btn-primary:hover { background: var(--cyan); filter: brightness(1.06); color: #06201c; }
+:root[data-theme="light"] .btn-primary, :root[data-theme="light"] .btn-ghost.btn-primary { color: #ffffff; }
+:root[data-theme="light"] .btn-primary:hover, :root[data-theme="light"] .btn-ghost.btn-primary:hover { color: #ffffff; }
+.card, .sim-panel, .lab-card, .build-card, .run-card, .module-card, .core-column, .risk-card, .inspector { min-width: 0; }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.hero-mode-card { padding: 22px; display: flex; flex-direction: column; gap: 16px; position: relative; overflow: hidden; }
+.hero-mode-card::after { content: ""; position: absolute; inset-inline-start: 0; inset-block-start: 0; inline-size: 100%; block-size: 3px; background: var(--cyan); }
+.mode-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mode-btn { text-align: left; padding: 10px 12px; min-block-size: 58px; display: flex; flex-direction: column; justify-content: center; }
+.mode-btn strong { font-size: 13px; line-height: 1.3; }
+.mode-btn span { font-size: 11px; color: var(--muted); font-family: var(--font-mono); margin-top: 3px; }
+.mode-btn[aria-pressed="true"] { border-color: var(--cyan); background: var(--cyan-soft); box-shadow: inset 0 0 0 1px var(--cyan); }
+.mode-btn[aria-pressed="true"] strong { color: var(--cyan); }
+.verdict-box { background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 14px 15px; }
+.verdict-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 750; margin-bottom: 7px; }
+.verdict-list { list-style: none; padding: 0; margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.verdict-list li { display: flex; gap: 8px; align-items: flex-start; }
+.verdict-list li::before { content: "›"; color: var(--cyan); font-weight: 800; }
+.badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 700; line-height: 1.25;
+  padding: 4px 8px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--muted);
+  white-space: nowrap;
+}
+.badge-cyan { color: var(--cyan); border-color: color-mix(in srgb, var(--cyan) 55%, transparent); background: var(--cyan-soft); }
+.badge-blue { color: var(--blue); border-color: color-mix(in srgb, var(--blue) 55%, transparent); background: var(--blue-soft); }
+.badge-amber { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 55%, transparent); background: var(--amber-soft); }
+.badge-rose { color: var(--rose); border-color: color-mix(in srgb, var(--rose) 55%, transparent); background: var(--rose-soft); }
+.badge-green { color: var(--green); border-color: color-mix(in srgb, var(--green) 55%, transparent); background: var(--green-soft); }
+.badge-violet { color: var(--violet); border-color: color-mix(in srgb, var(--violet) 55%, transparent); background: var(--violet-soft); }
+.truth-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 22px; }
+.truth-card { padding: 17px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.truth-card .num { font-family: var(--font-mono); font-size: 12px; color: var(--cyan); font-weight: 700; margin-bottom: 6px; }
+.truth-card h3 { font-size: .98rem; margin-bottom: 6px; }
+.truth-card p { font-size: 13px; color: var(--muted); margin: 0; }
+.kpi-strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin: 22px 0 8px; }
+.kpi { padding: 14px 15px; background: var(--bg-elev); border: 1px solid var(--line); border-radius: 13px; }
+.kpi b { display: block; font-family: var(--font-mono); font-size: 1.3rem; color: var(--text); line-height: 1.2; }
+.kpi span { display: block; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.section { padding: 44px 0 12px; }
+.section-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 20px; }
+.section-head p { color: var(--muted); max-width: 780px; margin: 0; }
+.section-index { font-family: var(--font-mono); font-size: 12px; color: var(--cyan); letter-spacing: .1em; margin-bottom: 8px; display: block; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 14px; }
+.toolbar-label { font-size: 12px; font-weight: 700; color: var(--subtle); text-transform: uppercase; letter-spacing: .06em; margin-inline-end: 2px; }
+.chip { min-block-size: 32px; padding: 5px 11px; font-size: 12.5px; border-radius: 999px; font-weight: 600; }
+.chip[aria-pressed="true"] { background: var(--cyan); color: #06201c; border-color: var(--cyan); font-weight: 750; }
+:root[data-theme="light"] .chip[aria-pressed="true"] { color: #ffffff; }
+.search-box { margin-inline-start: auto; display: flex; align-items: center; gap: 7px; }
+.search-box input { inline-size: min(280px, 56vw); font-size: 13px; }
+.explorer-layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+.arch-card { overflow: hidden; }
+.arch-card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--bg-elev); }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); }
+.legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.legend-swatch { inline-size: 12px; block-size: 12px; border-radius: 3px; border: 1.5px solid var(--line-strong); background: var(--surface); }
+.arch-viewport {
+  overflow-x: auto;
+  overflow-y: hidden;
+  background-color: var(--bg-elev);
+  background-image: radial-gradient(circle, rgba(130, 165, 215, 0.2) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.arch-stage { position: relative; width: 1200px; height: 690px; }
+.arch-svg { position: absolute; inset: 0; width: 1200px; height: 690px; overflow: visible; pointer-events: none; }
+.lane-label {
+  position: absolute;
+  left: 22px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: .08em;
+  color: var(--subtle);
+  background: var(--bg-elev);
+  padding: 1px 7px;
+  border-radius: 4px;
+  z-index: 2;
+}
+.arch-node {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--w);
+  height: var(--h);
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1.5px solid var(--line-strong);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 4px;
+  z-index: 3;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+  transition: opacity .16s ease, border-color .16s ease, background-color .16s ease;
+}
+.arch-node .node-tag { font-family: var(--font-mono); font-size: 9.5px; color: var(--subtle); letter-spacing: .04em; text-transform: uppercase; }
+.arch-node .node-title { font-weight: 750; font-size: 13px; line-height: 1.3; color: var(--text); }
+.arch-node .node-sub { font-size: 11px; color: var(--muted); line-height: 1.35; }
+.arch-node .node-state { position: absolute; top: 8px; right: 8px; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--subtle); }
+.arch-node.is-inactive { opacity: 0.32; border-style: dashed; box-shadow: none; }
+.arch-node.is-inactive .node-state { background: transparent; border: 1px solid var(--subtle); }
+.arch-node.is-active .node-state { background: var(--cyan); box-shadow: 0 0 0 3px var(--cyan-soft); }
+.arch-node.is-selected { border-color: var(--amber) !important; border-width: 2.5px; background: color-mix(in srgb, var(--amber-soft) 55%, var(--surface)); box-shadow: 0 0 0 4px var(--amber-soft); }
+.arch-node.is-related { border-color: var(--cyan); }
+.arch-node.is-search-dim { opacity: 0.2; }
+.arch-node:focus-visible { outline-color: var(--amber); outline-width: 3px; }
+.edge-path { fill: none; stroke: var(--line-strong); stroke-width: 1.6; marker-end: url(#arrow-default); transition: stroke .16s ease, opacity .16s ease; }
+.edge-path.edge-doa { stroke: color-mix(in srgb, var(--cyan) 65%, var(--line-strong)); marker-end: url(#arrow-cyan); }
+.edge-path.edge-cls { stroke: color-mix(in srgb, var(--violet) 65%, var(--line-strong)); stroke-dasharray: 6 4; marker-end: url(#arrow-violet); }
+.edge-path.edge-diag { stroke-dasharray: 4 5; marker-end: url(#arrow-amber); }
+.edge-group { opacity: 1; transition: opacity .16s ease; }
+.edge-group.is-inactive { opacity: 0.1; }
+.edge-group.is-highlighted .edge-path { stroke: var(--amber); stroke-width: 3; stroke-dasharray: none; marker-end: url(#arrow-amber); opacity: 1; }
+.arch-stage.flow-running .edge-group.is-active:not(.is-inactive) .edge-path { stroke-dasharray: 8 6; animation: dash-flow 1.4s linear infinite; }
+@keyframes dash-flow { to { stroke-dashoffset: -28; } }
+.arch-footer { padding: 10px 16px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.inspector { padding: 20px; position: sticky; top: 82px; max-height: calc(100vh - 100px); overflow-y: auto; }
+.inspector-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 10px; }
+.inspector h3 { font-size: 1.28rem; margin-bottom: 8px; }
+.path-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; background: var(--bg-elev); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; margin-bottom: 8px; }
+.path-row code { background: none; border: 0; padding: 0; font-size: 11.5px; color: var(--cyan); }
+.copy-btn { padding: 3px 8px; min-block-size: 28px; font-size: 11px; flex-shrink: 0; }
+.inspector-block { margin-top: 15px; padding-top: 14px; border-top: 1px solid var(--line); }
+.inspector-block h4 { margin: 0 0 7px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--subtle); }
+.inspector-block ul { margin: 0; padding-left: 1.15em; font-size: 13px; color: var(--muted); }
+.tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { font-family: var(--font-mono); font-size: 11px; padding: 3px 7px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line); color: var(--text); }
+.rel-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.rel-links button { font-size: 12px; padding: 5px 9px; min-block-size: 30px; }
+details.native-disclosure { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+details.native-disclosure > summary { cursor: pointer; padding: 12px 16px; font-weight: 650; min-block-size: 44px; color: var(--text); }
+details.native-disclosure[open] > summary { border-bottom: 1px solid var(--line); }
+.disclosure-body { padding: 14px 16px; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+caption { text-align: left; padding: 11px 14px; font-weight: 700; color: var(--text); background: var(--bg-elev); border-bottom: 1px solid var(--line); }
+th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { background: var(--bg-elev); color: var(--muted); font-size: 12px; white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover td { background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
+.module-catalog-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 20px 0 10px; }
+.module-catalog { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.module-card { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 15px 16px; display: flex; flex-direction: column; gap: 9px; }
+.module-card.is-selected { border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); }
+.module-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.module-card h3 { font-size: 14px; margin: 0; }
+.module-card p { font-size: 12.5px; color: var(--muted); margin: 0; }
+.module-card-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; padding-top: 4px; }
+.module-card-foot code { font-size: 11px; }
+.module-card-foot button { font-size: 12px; padding: 5px 9px; min-block-size: 30px; }
+.empty-state { padding: 24px; text-align: center; color: var(--muted); border: 1px dashed var(--line-strong); border-radius: 14px; }
+.sim-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.sim-panel { padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.sim-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.scenario-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.scenario-btn[aria-pressed="true"] { border-color: var(--cyan); background: var(--cyan-soft); color: var(--cyan); font-weight: 700; }
+.sim-transport { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sim-notice { margin-top: 10px; font-size: 12px; color: var(--subtle); }
+.stage-flow { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 7px; margin-top: 14px; }
+.stage-pill { border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); border-radius: 10px; padding: 9px 8px; font-size: 11.5px; text-align: center; cursor: pointer; min-block-size: 58px; }
+.stage-pill b { display: block; font-family: var(--font-mono); font-size: 10px; margin-bottom: 3px; color: var(--subtle); }
+.stage-pill.is-current { border-color: var(--amber); background: var(--amber-soft); color: var(--text); font-weight: 700; }
+.stage-pill.is-current b { color: var(--amber); }
+.mic-viz { display: flex; align-items: center; justify-content: space-around; gap: 16px; padding: 10px 0; }
+.mic-cross { position: relative; inline-size: 150px; block-size: 150px; flex-shrink: 0; border: 1px dashed var(--line-strong); border-radius: 50%; background: radial-gradient(circle, var(--cyan-soft), transparent 68%); }
+.mic-cross::before, .mic-cross::after { content: ""; position: absolute; background: var(--line); }
+.mic-cross::before { left: 50%; top: 8px; bottom: 8px; width: 1px; }
+.mic-cross::after { top: 50%; left: 8px; right: 8px; height: 1px; }
+.mic-dot { position: absolute; inline-size: 34px; block-size: 34px; border-radius: 50%; background: var(--surface-2); border: 2px solid var(--cyan); display: grid; place-items: center; font-family: var(--font-mono); font-size: 10px; font-weight: 700; transform: translate(-50%, -50%); }
+.mic-dot small { position: absolute; top: 35px; font-size: 9px; color: var(--muted); font-weight: 500; white-space: nowrap; }
+.mic-bars { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.mbar-row { display: grid; grid-template-columns: 58px 1fr 48px; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 11px; }
+.mbar-track { block-size: 10px; background: var(--bg-elev); border: 1px solid var(--line); border-radius: 99px; overflow: hidden; }
+.mbar-fill { height: 100%; background: var(--cyan); border-radius: inherit; transition: width .2s linear; }
+.ring-wrap { display: flex; align-items: center; justify-content: space-around; gap: 14px; flex-wrap: wrap; }
+.ring-svg { inline-size: 196px; block-size: 196px; flex-shrink: 0; }
+.ring-caption { flex: 1; min-width: 140px; }
+.big-angle { font-family: var(--font-mono); font-size: 2.25rem; font-weight: 800; line-height: 1.1; color: var(--text); margin: 4px 0 10px; }
+.meter { margin-bottom: 11px; }
+.meter-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.meter-track { height: 9px; background: var(--bg-elev); border: 1px solid var(--line); border-radius: 99px; overflow: hidden; }
+.meter-fill { height: 100%; background: var(--green); transition: width .2s linear; }
+.meter-fill.noise { background: var(--subtle); }
+.meter-fill.score { background: var(--cyan); }
+.narration-box { margin-top: 14px; padding: 13px 15px; border-left: 4px solid var(--amber); background: var(--amber-soft); border-radius: 0 12px 12px 0; font-size: 13.5px; }
+.narration-box strong { display: block; margin-bottom: 3px; color: var(--amber); }
+.sim-log { margin-top: 12px; list-style: none; padding: 0; font-family: var(--font-mono); font-size: 11px; color: var(--muted); max-height: 150px; overflow-y: auto; }
+.sim-log li { padding: 5px 0; border-bottom: 1px solid var(--line); margin: 0; }
+.core-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 14px; }
+.core-column { padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.core-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+.task-card { padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); margin-top: 10px; transition: opacity .2s; }
+.task-card.is-off { opacity: .38; border-style: dashed; }
+.task-card-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
+.task-card p { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; }
+.bridge-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.bridge-chip { font-family: var(--font-mono); font-size: 11.5px; padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--bg-elev); color: var(--cyan); }
+.fault-panel { margin-top: 16px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.fault-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.fault-btn[aria-pressed="true"] { border-color: var(--rose); background: var(--rose-soft); color: var(--rose); font-weight: 700; }
+.timeline-bar { position: relative; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-elev); overflow: hidden; margin: 12px 0 8px; }
+.timeline-seg { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; border-right: 2px solid var(--bg); white-space: nowrap; overflow: hidden; }
+.lab-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 14px; }
+.lab-card { padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.control-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 64px; align-items: center; gap: 10px; margin: 12px 0; font-size: 13px; }
+.control-row output { font-family: var(--font-mono); font-weight: 700; text-align: right; font-size: 13px; }
+.check-row { display: flex; align-items: center; gap: 9px; margin: 11px 0; font-size: 13px; }
+.result-box { background: var(--bg-elev); border: 1px solid var(--line); border-radius: 13px; padding: 15px 16px; margin-top: 14px; }
+.result-big { font-family: var(--font-mono); font-size: 1.35rem; font-weight: 800; color: var(--cyan); margin: 3px 0 8px; }
+.kv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.kv { background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+.kv span { display: block; font-size: 11px; color: var(--subtle); }
+.kv b { font-family: var(--font-mono); font-size: 13px; color: var(--text); }
+.preset-row { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 12px; }
+.preset-btn { font-size: 12px; padding: 6px 10px; min-block-size: 32px; }
+.decision-history { list-style: none; padding: 0; margin: 12px 0 0; font-family: var(--font-mono); font-size: 11.5px; max-height: 210px; overflow-y: auto; }
+.decision-history li { padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; margin-top: 6px; background: var(--bg-elev); }
+.run-card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.run-card { padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.run-card dl { display: grid; grid-template-columns: 68px 1fr; gap: 5px 10px; font-size: 12px; margin: 12px 0 0; }
+.run-card dt { color: var(--subtle); font-weight: 600; }
+.run-card dd { margin: 0; color: var(--text); }
+.build-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 14px; }
+.build-card { padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.code-tree { font-family: var(--font-mono); font-size: 12px; line-height: 1.7; color: var(--muted); white-space: pre; overflow-x: auto; }
+.flash-bar { height: 34px; display: flex; border-radius: 9px; overflow: hidden; border: 1px solid var(--line-strong); margin: 12px 0 8px; }
+.flash-seg { display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 10px; font-weight: 700; min-width: 3px; }
+.risk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; margin-top: 14px; }
+.risk-card { padding: 17px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.risk-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+.risk-card h3 { font-size: 15px; margin: 0; }
+.risk-card p { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+.evidence-line { font-family: var(--font-mono); font-size: 11px; color: var(--cyan); margin-bottom: 8px; overflow-wrap: anywhere; }
+.verify-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.verify-card { padding: 15px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
+.verify-card strong { display: block; font-size: 15px; margin: 7px 0 5px; }
+.verify-card p { font-size: 12.5px; color: var(--muted); margin: 0; }
+.footer { margin-top: 54px; padding: 28px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 10px; }
+@media (max-width: 1050px) {
+  .lab-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 1200px) {
+  .sim-grid { grid-template-columns: minmax(0, 1fr); }
+  .topnav { display: none; }
+  .truth-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .explorer-layout { grid-template-columns: minmax(0, 1fr); }
+  .inspector { position: static; max-height: none; }
+  .module-catalog, .run-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stage-flow { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .verify-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 980px) {
+  .hero-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 780px) {
+  .wrap { width: min(100% - 24px, 1440px); }
+  .hero { padding-top: 32px; }
+  .hero-grid, .sim-grid, .core-grid, .lab-grid, .build-grid, .risk-grid { grid-template-columns: minmax(0, 1fr); }
+  .sim-grid { grid-template-columns: minmax(0, 1fr); }
+  .truth-grid, .module-catalog, .run-card-grid { grid-template-columns: minmax(0, 1fr); }
+  .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .section-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .search-box { margin-inline-start: 0; width: 100%; }
+  .search-box input { flex: 1; width: auto; }
+  .stage-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .control-row { grid-template-columns: minmax(0, 1fr) 64px; }
+  .control-row label { grid-column: 1 / -1; }
+  .control-row input[type="range"] { grid-column: 1 / 2; }
+}
+@media (pointer: coarse) {
+  button, .chip { min-block-size: 42px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+  .arch-stage.flow-running .edge-path { animation: none !important; }
+}
+@media (prefers-contrast: more) {
+  :root { --line: #7d96ba; --muted: #d7e2f3; }
+  :root[data-theme="light"] { --line: #5c7394; --muted: #243854; }
+}
+@media (forced-colors: active) {
+  .card, .arch-node, .module-card, .risk-card, .sim-panel, .lab-card, .toolbar, button, .badge { border: 1px solid CanvasText; background: Canvas; color: CanvasText; box-shadow: none; }
+  .arch-node.is-selected, button[aria-pressed="true"] { outline: 3px solid Highlight; outline-offset: 2px; }
+  .edge-path { stroke: CanvasText; marker-end: none; }
+}
+@media print {
+  .topbar, .toolbar, .sim-controls, .fault-buttons, .hero-actions, .preset-row, .module-catalog { display: none !important; }
+  body { background: #fff; color: #111; }
+  .card, .sim-panel, .lab-card, .risk-card { box-shadow: none; break-inside: avoid; }
+  .arch-viewport { overflow: visible; }
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#page-title">跳到正文</a>
+<div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="#top">
+      <span class="brand-badge" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="5" r="2.2" fill="currentColor"/><circle cx="5" cy="12" r="2.2" fill="currentColor"/><circle cx="19" cy="12" r="2.2" fill="currentColor"/><circle cx="12" cy="19" r="2.2" fill="currentColor"/></svg>
+      </span>
+      <span>i2s_es7210_sound<small>SYSTEM ARCHITECTURE EXPLORER</small></span>
+    </a>
+    <nav class="topnav" aria-label="页面主导航">
+      <a href="#explorer">系统拓扑</a>
+      <a href="#pipeline">场景仿真</a>
+      <a href="#concurrency">任务并发</a>
+      <a href="#logic-lab">决策实验台</a>
+      <a href="#modes">模式与硬件</a>
+      <a href="#build">构建依赖</a>
+      <a href="#quality">风险与验证</a>
+    </nav>
+    <button type="button" id="theme-toggle">主题：深色</button>
+  </div>
+</header>
+
+<main id="main-content" class="wrap">
+<section class="hero" id="top" aria-labelledby="page-title">
+  <div class="hero-grid">
+    <div>
+      <div class="eyebrow">ESP32-S3 · ES7210 · 4-Mic TDM · FreeRTOS</div>
+      <h1 id="page-title" tabindex="-1">四麦阵列声学与端侧智能固件架构</h1>
+      <p class="lead">基于当前源码 <code>main @ bbb047a</code> 的程序功能、分层架构与数据流分析。默认固件是 <strong>实时声源定位（DOA）+ 灯环 + SSE 罗盘</strong>；Edge Impulse 鸟声分类是另一条编译分支，而非默认同跑。用下面的交互视图逐层验证。</p>
+      <div class="hero-actions">
+        <a class="btn-ghost btn-primary" href="#explorer">探索交互式架构图</a>
+        <a class="btn-ghost" href="./程序功能与架构分析.md">阅读完整 Markdown 分析</a>
+      </div>
+      <div class="kpi-strip">
+        <div class="kpi"><b>4 ch · 48 kHz</b><span>ES7210 I2S TDM 同步采集，16 bit</span></div>
+        <div class="kpi"><b>r = 40 mm</b><span>十字阵列，对径 80 mm（最大时差 ≈11.2 样本）</span></div>
+        <div class="kpi"><b>21.33 ms</b><span>1024 点帧，46.875 fps；DMA 余量 96 ms</span></div>
+        <div class="kpi"><b>2° × 180</b><span>SRP 全向栅格 + 四点三次/抛物线插值</span></div>
+        <div class="kpi"><b>50 Hz · Core0</b><span>独立灯效任务；音频主任务在 Core1</span></div>
+        <div class="kpi"><b>310 KiB</b><span>实测默认 DOA 镜像 0x4d8f0（未链入 AI 模型）</span></div>
+      </div>
+    </div>
+
+    <aside class="card hero-mode-card" aria-label="运行形态选择器">
+      <div>
+        <span class="badge badge-cyan">编译期模式开关 · 点击联动全页</span>
+        <h2 style="font-size:1.2rem;margin:10px 0 0">选择要观察的固件形态</h2>
+      </div>
+      <div class="mode-switch" role="group" aria-label="固件运行形态">
+        <button type="button" class="mode-btn mode-btn-shared" data-mode="doa" aria-pressed="true"><strong>声源定位（默认）</strong><span>APP_MODE = 1</span></button>
+        <button type="button" class="mode-btn mode-btn-shared" data-mode="cls" aria-pressed="false"><strong>音色识别分支</strong><span>APP_MODE = 2</span></button>
+        <button type="button" class="mode-btn mode-btn-shared" data-mode="stream" aria-pressed="false"><strong>PCM 流诊断</strong><span>DOA_PCM_STREAM=ON</span></button>
+        <button type="button" class="mode-btn mode-btn-shared" data-mode="test" aria-pressed="false"><strong>例程 / 板级自检</strong><span>RUN_EXAMPLE_*</span></button>
+      </div>
+      <div class="verdict-box">
+        <div class="verdict-title"><span id="mode-title">默认：声源定位模式</span><span class="badge badge-green" id="mode-badge">当前源码默认</span></div>
+        <p id="mode-desc" style="font-size:13px;color:var(--muted);margin:0">麦克风 48 kHz 采集 → 带通 → SRP 空间图 → 跟踪与门控 → 灯效场景和 SSE 罗盘。</p>
+        <ul class="verdict-list" id="mode-facts"></ul>
+      </div>
+      <div style="font-size:12px;color:var(--subtle)">切换模式只改变本网页的分析视图，不会修改仓库文件。优先级规则：<code>examples.h</code> 宏 &gt; 主程序，<code>APP_MODE</code> 在 DOA / CLS 中二选一。</div>
+    </aside>
+  </div>
+
+  <div class="truth-grid" aria-label="四个最重要的架构事实">
+    <article class="truth-card"><div class="num">FACT 01</div><h3>默认并不同时跑鸟声 AI</h3><p><code>main/app_mode.h</code> 二选一。DOA 模式不创建推理任务；最终 310 KiB 镜像里甚至找不到模型标签字符串，链接器已裁掉未引用的模型代码。</p></article>
+    <article class="truth-card"><div class="num">FACT 02</div><h3>主方向 ≠ 灯效场景</h3><p>主跟踪角经显示门控供网页与日志；灯效另读连续跟踪角副本和 <code>doa_led_scene</code> 双峰确认，通过自旋锁保护的“最新场景邮箱”交给 Core0 渲染。</p></article>
+    <article class="truth-card"><div class="num">FACT 03</div><h3>快路径与防镜像并重</h3><p>响指/拍手可走当前帧瞬态 SRP 单帧锁定，但受峰均比、空间置信、对侧镜像比和 6 帧保护约束；普通切换大跳变需多帧确认。</p></article>
+    <article class="truth-card"><div class="num">FACT 04</div><h3>SSE 推送仍留在音频任务内</h3><p>灯效、日志、AI 都放到了 Core0，但 100 ms 一次的 SSE 网络发送由 Core1 <code>audio_task</code> 直接同步调用，且 socket 为阻塞发送。</p></article>
+  </div>
+</section>
+
+<section class="section" id="explorer" aria-labelledby="explorer-title">
+  <div class="section-head">
+    <div>
+      <span class="section-index">01 / SYSTEM TOPOLOGY</span>
+      <h2 id="explorer-title">交互式系统拓扑与模块检查器</h2>
+      <p>点击节点查看职责、输入输出、关键参数与源码位置。暗淡虚线节点表示在当前运行形态下<strong>不执行</strong>；连线与选中模块高亮同步。</p>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <span class="toolbar-label">层次筛选</span>
+    <button type="button" class="chip layer-chip" data-layer="all" aria-pressed="true">全部层次</button>
+    <button type="button" class="chip layer-chip" data-layer="hw" aria-pressed="false">硬件与采集</button>
+    <button type="button" class="chip layer-chip" data-layer="dsp" aria-pressed="false">信号与核心算法</button>
+    <button type="button" class="chip layer-chip" data-layer="decision" aria-pressed="false">跟踪与决策门控</button>
+    <button type="button" class="chip layer-chip" data-layer="out" aria-pressed="false">灯效、网络与诊断输出</button>
+    <div class="search-box">
+      <search>
+        <form action="#explorer" method="get" id="module-search-form">
+          <label class="sr-only" for="module-search">搜索模块、文件或功能</label>
+          <input type="search" id="module-search" placeholder="搜索模块、文件、算法…" autocomplete="off">
+          <button type="submit" class="sr-only">执行搜索</button>
+        </form>
+      </search>
+      <button type="button" id="search-clear" aria-label="清空模块搜索">清空</button>
+    </div>
+  </div>
+
+  <div class="explorer-layout">
+    <div class="card arch-card">
+      <div class="arch-card-head">
+        <div class="legend">
+          <span class="legend-item"><i class="legend-swatch" style="border-color:var(--cyan)"></i>当前运行链路</span>
+          <span class="legend-item"><i class="legend-swatch" style="border-color:var(--amber)"></i>当前选中 / 邻接连线</span>
+          <span class="legend-item"><i class="legend-swatch" style="border-style:dashed"></i>当前模式未运行</span>
+        </div>
+        <span class="badge badge-blue" id="arch-count">—</span>
+      </div>
+      <div class="arch-viewport" role="region" tabindex="0" aria-label="系统架构拓扑图，可横向滚动；下方模块卡片提供等价按钮入口">
+        <div class="arch-stage" id="arch-stage">
+          <svg class="arch-svg" id="arch-svg" role="img" aria-labelledby="arch-svg-title arch-svg-desc" viewBox="0 0 1200 690">
+            <title id="arch-svg-title">i2s_es7210_sound 系统分层连接关系图</title>
+            <desc id="arch-svg-desc">从四麦与 ES7210 经共享 audio_task 分入 DOA 定位链或音色识别链，最终输出到灯环、串口日志和网页罗盘。节点由下方可聚焦的真实按钮组成，旁边表格提供完整文字替代。</desc>
+            <defs>
+              <marker id="arrow-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#6f89ad"/></marker>
+              <marker id="arrow-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#4de3d1"/></marker>
+              <marker id="arrow-violet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#c4b5fd"/></marker>
+              <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#f6c85f"/></marker>
+            </defs>
+            <g id="arch-edges"></g>
+          </svg>
+          <span class="lane-label" style="top:6px">DOA 主链 / 共享输入</span>
+          <span class="lane-label" style="top:228px">CLASSIFY 编译分支（仅 APP_MODE=2）</span>
+          <span class="lane-label" style="top:534px">诊断 · 例程 · 生产自检</span>
+          <div id="arch-nodes"></div>
+        </div>
+      </div>
+      <div class="arch-footer">
+        <span>提示：窄屏可横向滑动拓扑图；Tab 键可按模块顺序聚焦并回车选中。</span>
+        <span id="filter-summary">未设置筛选</span>
+      </div>
+    </div>
+
+    <aside class="card inspector" id="module-inspector" aria-labelledby="inspector-title">
+      <div class="inspector-top"><span class="badge badge-cyan" id="inspector-mode">—</span><span class="badge" id="inspector-layer">—</span></div>
+      <h3 id="inspector-title">—</h3>
+      <div id="inspector-paths"></div>
+      <p id="inspector-desc" style="color:var(--muted);font-size:13.5px"></p>
+      <div class="inspector-block"><h4>输入 → 输出</h4><div id="inspector-io"></div></div>
+      <div class="inspector-block"><h4>核心机制与参数</h4><ul id="inspector-points"></ul></div>
+      <div class="inspector-block"><h4>相邻模块</h4><div class="rel-links" id="inspector-rel"></div></div>
+    </aside>
+  </div>
+
+  <details class="native-disclosure">
+    <summary>查看架构图的语义化表格替代视图（完整模块与运行适用性）</summary>
+    <div class="disclosure-body table-wrap">
+      <table>
+        <caption>架构模块与四种编译/运行形态的适用性对照</caption>
+        <thead><tr><th scope="col">模块</th><th scope="col">所属层</th><th scope="col">源码文件</th><th scope="col">DOA</th><th scope="col">音色识别</th><th scope="col">PCM 流</th><th scope="col">例程/自检</th></tr></thead>
+        <tbody id="arch-alt-tbody"></tbody>
+      </table>
+    </div>
+  </details>
+
+  <div class="module-catalog-head">
+    <h3 style="margin:0;font-size:1.1rem">模块速览卡片</h3>
+    <span class="badge" id="catalog-count">—</span>
+  </div>
+  <div class="module-catalog" id="module-catalog"></div>
+  <div class="empty-state" id="module-empty" hidden>没有匹配的模块。可尝试搜索 <code>tracker</code>、<code>SSE</code>、<code>MFCC</code>、<code>门控</code>，或清空筛选。</div>
+</section>
+
+<section class="section" id="pipeline" aria-labelledby="pipeline-title">
+  <div class="section-head">
+    <div>
+      <span class="section-index">02 / PIPELINE &amp; SCENARIO SIMULATOR</span>
+      <h2 id="pipeline-title">信号流水线与典型声学场景演示</h2>
+      <p>观察不同声事件如何经过能量门控、空间谱、快速/慢速路径、跳变确认与灯效双峰确认。演示默认暂停，由你主动启动。</p>
+    </div>
+  </div>
+
+  <div class="sim-controls">
+    <div class="scenario-tabs" id="scenario-tabs" role="group" aria-label="仿真场景选择"></div>
+    <div class="sim-transport">
+      <button type="button" class="btn-primary" id="sim-play">播放演示</button>
+      <button type="button" id="sim-step">单步推进</button>
+      <button type="button" id="sim-reset">重置场景</button>
+      <label for="sim-speed" class="sr-only">演示速度</label>
+      <select id="sim-speed"><option value="0.5">0.5× 速度</option><option value="1" selected>1× 速度</option><option value="2">2× 速度</option></select>
+    </div>
+  </div>
+  <p class="sim-notice">说明：SRP 分数/角度与模型窗口输入由脚本场景给定；其后的<strong>事件门控、噪声底、跟踪器、显示门控、双峰确认、EMA 与鸟声状态机均按 C 源码规则移植到 JS</strong>，用于精确展示确认帧数和门控关系，不代表声学实测精度。点击流水线任意阶段卡片可暂停并聚焦该阶段。</p>
+
+  <div class="stage-flow" id="stage-flow" aria-label="处理流水线阶段"></div>
+
+  <div class="sim-grid">
+    <section class="sim-panel" aria-labelledby="sim-input-title">
+      <h3 id="sim-input-title">① 输入与声学前端</h3>
+      <div class="mic-viz">
+        <div class="mic-cross" id="mic-cross" aria-hidden="true"></div>
+        <div class="mic-bars" id="mic-bars"></div>
+      </div>
+      <div class="kv-grid">
+        <div class="kv"><span>带内 / 窗口 RMS</span><b id="sim-rms">—</b></div>
+        <div class="kv"><span>2ms 瞬态 RMS / 峰均比</span><b id="sim-tr">—</b></div>
+        <div class="kv"><span>背景噪声底 floor</span><b id="sim-floor">—</b></div>
+        <div class="kv"><span>削顶 / 溢出计数</span><b id="sim-clip">—</b></div>
+      </div>
+    </section>
+
+    <section class="sim-panel" aria-labelledby="sim-est-title">
+      <h3 id="sim-est-title">② 空间估计 / AI 分类与门控</h3>
+      <div id="sim-doa-stats">
+        <div class="kv-grid" style="margin-top:0">
+          <div class="kv"><span>原始标定角 raw</span><b id="sim-raw">—</b></div>
+          <div class="kv"><span>主跟踪 held</span><b id="sim-held">—</b></div>
+          <div class="kv"><span>SRP score / 次峰</span><b id="sim-score">—</b></div>
+          <div class="kv"><span>区分度 conf / 镜像比</span><b id="sim-conf">—</b></div>
+          <div class="kv"><span>声源激活 act</span><b id="sim-active">—</b></div>
+          <div class="kv"><span>定位有效 / 跟踪更新</span><b id="sim-valid">—</b></div>
+        </div>
+        <div class="meter" style="margin-top:12px"><div class="meter-label"><span>瞬时分析开关 / 当前分析帧处理耗时占比</span><span id="sim-proc-label">—</span></div><div class="meter-track"><div class="meter-fill score" id="sim-proc-bar" style="width:20%"></div></div></div>
+      </div>
+      <div id="sim-cls-stats" hidden>
+        <div class="kv-grid" style="margin-top:0">
+          <div class="kv"><span>选用通道 / AGC 增益</span><b id="sim-eich">—</b></div>
+          <div class="kv"><span>静音门控</span><b id="sim-gate">—</b></div>
+          <div class="kv"><span>原始 bird / noise</span><b id="sim-rawcls">—</b></div>
+          <div class="kv"><span>平滑 bird / noise</span><b id="sim-smcls">—</b></div>
+        </div>
+        <div class="meter" style="margin-top:12px"><div class="meter-label"><span>鸟声置信度（bird 概率之和）</span><span id="sim-bird-val">—</span></div><div class="meter-track"><div class="meter-fill" id="sim-bird-bar" style="width:0%"></div></div></div>
+        <div class="meter"><div class="meter-label"><span>噪声置信度</span><span id="sim-noise-val">—</span></div><div class="meter-track"><div class="meter-fill noise" id="sim-noise-bar" style="width:100%"></div></div></div>
+      </div>
+      <div class="narration-box" aria-live="off">
+        <strong id="sim-event-title">—</strong>
+        <span id="sim-narration">—</span>
+      </div>
+    </section>
+
+    <section class="sim-panel" aria-labelledby="sim-out-title">
+      <h3 id="sim-out-title">③ 灯环、罗盘与 SSE 输出</h3>
+      <div class="ring-wrap">
+        <svg class="ring-svg" id="sim-ring-svg" viewBox="0 0 200 200" role="img" aria-labelledby="sim-ring-title">
+          <title id="sim-ring-title">16 颗 WS2812 灯环模拟状态</title>
+          <circle cx="100" cy="100" r="78" fill="none" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="3 4"/>
+          <text x="100" y="96" text-anchor="middle" fill="var(--muted)" font-size="10">16 × WS2812</text>
+          <text x="100" y="113" text-anchor="middle" fill="var(--cyan)" font-size="12" font-weight="700" id="sim-ring-label">DOA</text>
+          <g id="sim-ring-dots"></g>
+        </svg>
+        <div class="ring-caption">
+          <div class="big-angle" id="sim-angle-big">—</div>
+          <div style="font-size:12px;color:var(--muted)" id="sim-out-note">—</div>
+          <div style="margin-top:8px"><span class="badge badge-green" id="sim-detect-badge">detected=false</span> <span class="badge" id="sim-src-badge">sources=0</span></div>
+        </div>
+      </div>
+      <pre style="margin-top:14px" tabindex="0" role="region" aria-label="模拟 SSE JSON 负载"><code id="sim-sse-json">—</code></pre>
+      <ol class="sim-log" id="sim-log-list" aria-label="场景最近事件记录"></ol>
+    </section>
+  </div>
+</section>
+
+<section class="section" id="concurrency" aria-labelledby="concurrency-title">
+  <div class="section-head">
+    <div>
+      <span class="section-index">03 / FREERTOS &amp; CONCURRENCY</span>
+      <h2 id="concurrency-title">双核任务调度、缓冲策略与异常注入</h2>
+      <p>音频主任务独占 Core 1 高优先级；动画、日志、AI 推理放在 Core 0。模块间同时采用互斥锁、自旋锁邮箱、队列所有权移交三种同步范式。</p>
+    </div>
+  </div>
+
+  <div class="core-grid">
+    <section class="core-column" aria-labelledby="core1-title">
+      <div class="core-head"><h3 id="core1-title" style="margin:0">Core 1 · 实时音频平面</h3><span class="badge badge-cyan">优先保证 21.33 ms 节拍</span></div>
+      <div class="task-card" id="task-audio-card">
+        <div class="task-card-head"><strong><code>audio_task</code> · prio 5 · 栈 8192 B</strong><span class="badge badge-green">运行</span></div>
+        <p>阻塞读取 I2S（500 ms 超时）→ 解交织 → 带通/DOA 或 抽取/AGC。每次 I2S 读满 8192 B；纯处理 ≥21 ms 时最多每 250 ms 让出 CPU 一次。</p>
+      </div>
+      <div class="task-card" id="task-stream-card">
+        <div class="task-card-head"><strong><code>stream_task</code> · prio 5 · 栈 4096 B</strong><span class="badge">仅 PCM 流模式</span></div>
+        <p>独占 USB Serial/JTAG 二进制协议，关闭全部日志；收到 <code>R</code> 使能 I2S，收到 <code>S</code> 停用。每帧附 32 B 头（序号、溢出、时间戳、CRC32）。</p>
+      </div>
+      <div class="bridge-strip">
+        <span class="bridge-chip">DMA 12×384 帧 ≈ 96 ms 缓冲</span>
+        <span class="bridge-chip">s_result_mtx（最长等 10 ms）</span>
+      </div>
+    </section>
+
+    <section class="core-column" aria-labelledby="core0-title">
+      <div class="core-head"><h3 id="core0-title" style="margin:0">Core 0 · 服务与非实时计算</h3><span class="badge badge-blue">隔离抖动与格式化耗时</span></div>
+      <div class="task-card" id="task-led-card">
+        <div class="task-card-head"><strong><code>effects_task</code> · prio 2 · 栈 4096 B</strong><span class="badge badge-green">DOA 模式</span></div>
+        <p>20 ms 周期渲染（50 Hz）。场景超 200 ms 未更新自动当作空场景；像素缓冲与上一帧比较，有变化才经 RMT DMA 一次锁存。</p>
+      </div>
+      <div class="task-card" id="task-log-card">
+        <div class="task-card-head"><strong><code>doa_log_task</code> · prio 2 · 栈 4096 B</strong><span class="badge badge-green">DOA 模式</span></div>
+        <p>队列深 16。音频任务非阻塞投递，队列满即丢日志；浮点格式化和 UART 写入不会卡住音频采集。</p>
+      </div>
+      <div class="task-card" id="task-inf-card">
+        <div class="task-card-head"><strong><code>inference_task</code> · prio 3 · 栈 8192 B</strong><span class="badge badge-violet">CLS 模式</span></div>
+        <p>从 ready 队列取推理窗口 → 静音门控或 MFCC + TFLite Micro → EMA + 状态机 → 归还 free 队列 → <code>vTaskDelay(1)</code> 让空闲任务喂狗。</p>
+      </div>
+      <div class="task-card" id="task-http-card">
+        <div class="task-card-head"><strong>Wi-Fi 事件回调 + ESP-IDF <code>httpd</code></strong><span class="badge badge-amber">跨核共享注意</span></div>
+        <p>STA 最多重试 3 次后离线继续；HTTP 任务注册 SSE socket fd，而推送和断连清理由 Core1 的 <code>audio_task</code> 执行。</p>
+      </div>
+    </section>
+  </div>
+
+  <div class="bridge-strip" aria-label="模块间通信机制">
+    <span class="bridge-chip">灯效：latest scene 邮箱 + portMUX 临界区（覆盖式）</span>
+    <span class="bridge-chip">日志：Queue 深 16，非阻塞 xQueueSend（可丢弃）</span>
+    <span class="bridge-chip">分类：free/ready 队列移交缓冲区所有权（满则丢窗）</span>
+    <span class="bridge-chip">结果：s_result_mtx 互斥锁（角度与分类置信共享）</span>
+  </div>
+
+  <div class="fault-panel">
+    <h3 style="margin-bottom:4px">异常与压力场景注入</h3>
+    <p style="font-size:13px;color:var(--muted)">点击场景，查看代码里的真实处理分支、对 21.33 ms 音频节拍和 96 ms DMA 余量的影响。</p>
+    <div class="fault-buttons" id="fault-buttons" role="group" aria-label="选择并发异常场景"></div>
+    <div class="timeline-bar" id="fault-timeline" aria-hidden="true"></div>
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--subtle);font-family:var(--font-mono)"><span>0 ms</span><span>21.33 ms 帧周期</span><span id="fault-scale-label">100 ms 刻度</span></div>
+    <div class="result-box" id="fault-detail" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<section class="section" id="logic-lab" aria-labelledby="logic-lab-title">
+  <div class="section-head">
+    <div>
+      <span class="section-index">04 / DECISION LOGIC LAB</span>
+      <h2 id="logic-lab-title">核心状态机实验台（精确规则移植）</h2>
+      <p>下面两个实验器直接按 <code>doa_tracker.c</code> 与 <code>bird_decision.c</code> 的阈值和 EMA 公式编写，可手动验证参数组合。</p>
+    </div>
+  </div>
+
+  <div class="lab-grid">
+    <section class="lab-card" aria-labelledby="tracker-lab-title">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3 id="tracker-lab-title" style="margin:0">A. DOA 跳变与平滑判决器</h3><span class="badge badge-cyan">doa_tracker.c</span></div>
+      <p style="font-size:12.5px;color:var(--muted);margin:10px 0 0">源码在 <code>main</code> 中将普通路径初始捕获设为 5 帧；下表覆盖已锁定方向后的移动判断，并可切换瞬态路径。</p>
+      <div class="control-row">
+        <label for="lab-move">候选与当前方向差</label>
+        <input type="range" id="lab-move" min="0" max="180" step="1" value="135">
+        <output id="lab-move-out" for="lab-move">135°</output>
+      </div>
+      <div class="control-row">
+        <label for="lab-conf">空间置信度 conf</label>
+        <input type="range" id="lab-conf" min="0" max="1" step="0.01" value="0.42">
+        <output id="lab-conf-out" for="lab-conf">0.42</output>
+      </div>
+      <label class="check-row"><input type="checkbox" id="lab-init" checked> 跟踪器已有方向（initialized=true，主程序 min_conf=0.025）</label>
+      <label class="check-row"><input type="checkbox" id="lab-guard"> 处于瞬态保护期（transient_guard_frames &gt; 0）</label>
+      <label class="check-row"><input type="checkbox" id="lab-transient"> 走瞬态快速接口 update_transient()</label>
+      <div class="result-box" id="tracker-lab-result"></div>
+    </section>
+
+    <section class="lab-card" aria-labelledby="bird-lab-title">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3 id="bird-lab-title" style="margin:0">B. 鸟声置信平滑与进出状态机</h3><span class="badge badge-violet">仅 CLS 模式运行</span></div>
+      <div class="preset-row" role="group" aria-label="输入置信度预设">
+        <button type="button" class="preset-btn" data-bird-preset="0.92,0.08">典型鸟鸣 0.92 / 0.08</button>
+        <button type="button" class="preset-btn" data-bird-preset="0.86,0.14">边界鸟鸣 0.86 / 0.14</button>
+        <button type="button" class="preset-btn" data-bird-preset="0.15,0.85">普通噪声 0.15 / 0.85</button>
+        <button type="button" class="preset-btn" data-bird-preset="0,1,silence">静音门控窗 (0 / 1)</button>
+      </div>
+      <div class="control-row">
+        <label for="lab-raw-bird">原始 bird 置信</label>
+        <input type="range" id="lab-raw-bird" min="0" max="1" step="0.01" value="0.92">
+        <output id="lab-raw-bird-out" for="lab-raw-bird">0.92</output>
+      </div>
+      <div class="control-row">
+        <label for="lab-raw-noise">原始 noise 置信</label>
+        <input type="range" id="lab-raw-noise" min="0" max="1" step="0.01" value="0.08">
+        <output id="lab-raw-noise-out" for="lab-raw-noise">0.08</output>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button type="button" class="btn-primary" id="bird-step">输入 1 个推理窗口</button>
+        <button type="button" id="bird-auto-two">连喂 2 窗（看确认）</button>
+        <button type="button" id="bird-reset">重置决策器</button>
+      </div>
+      <div class="result-box" id="bird-lab-result"></div>
+      <ol class="decision-history" id="bird-history" aria-label="决策窗口历史"></ol>
+    </section>
+  </div>
+</section>
+
+<section class="section" id="modes" aria-labelledby="modes-title">
+  <div class="section-head">
+    <div>
+      <span class="section-index">05 / RUNTIME FORMS &amp; HARDWARE</span>
+      <h2 id="modes-title">运行形态矩阵、外设例程与引脚</h2>
+      <p>所有切换都发生在编译前。下面按“触发开关”对比各形态的采样率、处理链、灯效和网络行为。</p>
+    </div>
+  </div>
+  <div class="toolbar" aria-label="运行形态筛选">
+    <span class="toolbar-label">类别</span>
+    <button type="button" class="chip run-filter" data-runcat="all" aria-pressed="true">全部</button>
+    <button type="button" class="chip run-filter" data-runcat="main" aria-pressed="false">主应用模式</button>
+    <button type="button" class="chip run-filter" data-runcat="example" aria-pressed="false">独立外设例程</button>
+    <button type="button" class="chip run-filter" data-runcat="diag" aria-pressed="false">生产与诊断</button>
+  </div>
+  <div class="run-card-grid" id="run-card-grid"></div>
+
+  <div class="table-wrap" style="margin-top:16px">
+    <table>
+      <caption>开发板硬件资源与引脚速查（依据 main.c、examples.h、board_test 与 README 交叉核对）</caption>
+      <thead><tr><th scope="col">外设 / 接口</th><th scope="col">引脚与总线</th><th scope="col">主程序参数</th><th scope="col">备注 / 共享冲突</th></tr></thead>
+      <tbody>
+        <tr><td>ES7210 控制</td><td>I2C0：SDA=GPIO8，SCL=GPIO9</td><td>100 kHz，地址 0x40~0x43（优先 0x40）</td><td>I2C1/I2C2 例程也会复用 I2C0 端口换引脚，运行前需卸载旧驱动</td></tr>
+        <tr><td>ES7210 数字音频</td><td>MCLK=16，BCLK=18，WS=17，DIN=15</td><td>48 kHz / 16 bit / 4-slot TDM，MCLK=256×Fs</td><td>dout=-1；本板无 DAC，不能由固件回放声音</td></tr>
+        <tr><td>模拟麦克风配置</td><td>4 × SPH1642HT5H，十字半径 40 mm</td><td>主程序：偏置 2.87 V、模拟 30 dB、数字 +12 dB</td><td>自检改为 16 kHz、模拟 37.5 dB、数字 +24 dB</td></tr>
+        <tr><td>WS2812 灯环</td><td>GPIO1，16 颗，RMT 10 MHz</td><td>DOA 开 DMA（512 symbols）；电气像素角度递减</td><td><strong>自检 IO 列表包含 GPIO1</strong>，后台翻转时与灯带数据脚重合</td></tr>
+        <tr><td>蜂鸣器</td><td>GPIO4（NPN 驱动）</td><td>主程序不用</td><td>例程/自检用 LEDC 2 kHz PWM；头注释写 4 kHz、低电平响与关闭写 1 需对原理图核实</td></tr>
+        <tr><td>ADC 排针</td><td>GPIO6 (ADC1_CH5)、GPIO5 (ADC1_CH4)</td><td>12 dB 衰减 + curve fitting 校准</td><td>GPIO5 分压还原系数 (39+22)/22 ≈ 2.77</td></tr>
+        <tr><td>I2C 外设排针</td><td>I2C1: SDA=11/SCL=10；I2C2: SDA=14/SCL=7</td><td>100 kHz</td><td>自检扫描不到外接设备会记 FAIL，属空排针预期</td></tr>
+        <tr><td>UART 排针</td><td>UART1: TX=12/RX=13；UART2: TX=47/RX=48</td><td>115200 8N1</td><td>交叉互通测试需外部接线 12↔48、13↔47</td></tr>
+        <tr><td>IO 排针</td><td>IO1: 46/1/2；IO2: 42/41/40/39/38</td><td>数字 IO</td><td>IO1 的 GPIO1 与灯环数据脚共用</td></tr>
+        <tr><td>USB / BLE</td><td>内置 USB Serial/JTAG（GPIO19/20）；内置 BLE 5.0</td><td>USB 烧录/串口；BLE 例程广播名 ES7210-DOA</td><td>GATT 服务 0x1234、回显特征 0x1235；主程序默认只开 Wi-Fi</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section" id="build" aria-labelledby="build-title">
+  <div class="section-head">
+    <div>
+      <span class="section-index">06 / BUILD, LINK &amp; PARTITIONS</span>
+      <h2 id="build-title">构建依赖、链接裁剪与存储布局</h2>
+      <p>理解了 CMake 组件依赖和链接器裁剪，就能明白为什么默认固件镜像只有约 310 KiB，而 Edge Impulse 库仍然每次都会参与编译。</p>
+    </div>
+  </div>
+
+  <div class="build-grid">
+    <section class="build-card" aria-labelledby="dep-title">
+      <h3 id="dep-title">组件依赖链（实测链接关系）</h3>
+      <div class="code-tree">根 CMakeLists.txt
+ ├─ EXTRA_COMPONENT_DIRS = "components"
+ ├─ set(COMPONENTS main)        ← 裁剪到主组件及其依赖闭包
+ └─ main/idf_component.yml      → es7210 ^1.0.0, led_strip ^2.5.5
+       │
+       ▼
+ main 组件 (main/CMakeLists.txt)
+ ├─ PRIV_REQUIRES edge_impulse bt wifi http_server http_client ...
+ ├─ EMBED_TXTFILES wifi/web_page.html   → 编译进固件 .rodata
+ ├─ 汇编 FFT 核 dsps_fft2r_fc32_aes3_.S
+ │    单文件覆盖 -DEIDSP_USE_ESP_DSP=1（仅 DOA 用 S3 优化 FFT）
+ └─ DOA_PCM_STREAM / DOA_PCM_DUMP 条件源文件与宏
+
+ components/edge_impulse（本地封装组件）
+ ├─ GLOB 编译 EI SDK dsp/ + classifier/ + tensorflow/ + CMSIS
+ ├─ 编入 ESP-NN / esp-dsp 源码，但宏设 EIDSP_USE_ESP_DSP=0
+ └─ tflite_learn_992278_6.tflite → INCBIN 绝对路径嵌入</div>
+      <p style="font-size:13px;color:var(--muted);margin:12px 0 0"><strong>为什么 DOA 最终只有 310 KiB？</strong> <code>edge_impulse</code> 编成静态库；DOA 分支不引用 <code>ei_run_inference</code>，链接器不会从归档中抽取推理对象，鸟声模型权重随之未进入最终 bin（已在产物二进制中检索验证）。</p>
+    </section>
+
+    <section class="build-card" aria-labelledby="flash-title">
+      <h3 id="flash-title">16 MB Flash 与 2 MB factory 分区</h3>
+      <div class="flash-bar" role="img" aria-label="Flash 分区示意：nvs 24KB、phy_init 4KB、factory 2MB，其余约 14MB 未在分区表中分配">
+        <div class="flash-seg" style="width:1%;background:var(--violet);color:#1b1235">N</div>
+        <div class="flash-seg" style="width:0.5%;background:var(--amber)"></div>
+        <div class="flash-seg" style="width:12.5%;background:var(--cyan);color:#06201c">factory 2 MB</div>
+        <div class="flash-seg" style="width:86%;background:var(--surface-3);color:var(--muted)">分区表未分配区域（16 MB Flash 总量）</div>
+      </div>
+      <div class="kv-grid">
+        <div class="kv"><span>nvs @ 0x9000</span><b>0x6000 = 24 KiB</b></div>
+        <div class="kv"><span>phy_init @ 0xf000</span><b>0x1000 = 4 KiB</b></div>
+        <div class="kv"><span>factory @ 0x10000</span><b>0x200000 = 2 MiB</b></div>
+        <div class="kv"><span>OTA 分区</span><b>无（无 otadata / ota_x）</b></div>
+      </div>
+      <div class="result-box" style="margin-top:12px">
+        <div class="result-big">0x4d8f0 · 317,680 B</div>
+        <p style="font-size:13px;color:var(--muted);margin:0">本机 ESP-IDF v5.5.1 完整构建实测默认 DOA 固件大小；2 MiB 应用分区占用约 15.2%，剩余约 85%。README 提到的约 1.1 MB 对应含自检/模型等路径的更大固件。</p>
+      </div>
+      <ul style="font-size:13px;color:var(--muted);margin-top:12px">
+        <li>没有 OTA 分区，升级只能 USB/串口重烧；不存在双分区回滚。</li>
+        <li>配置 Wi-Fi 时密码在编译期写进固件，包含密码的 <code>.bin</code> 不宜外发。</li>
+        <li>单次窗口模型音频缓冲约 62.5 KiB；DOA 静态 FFT/互谱数组常驻 DRAM，源码注释指出 FFT 升到 2048 会溢出静态 DRAM 约 48 KB。</li>
+      </ul>
+    </section>
+  </div>
+</section>
+
+<section class="section" id="quality" aria-labelledby="quality-title">
+  <div class="section-head">
+    <div>
+      <span class="section-index">07 / FINDINGS, DRIFT &amp; VERIFICATION</span>
+      <h2 id="quality-title">文档偏差、工程风险与本次实测验证</h2>
+      <p>结论均来自源码交叉核对或本机命令执行。建议优先处理会影响功能预期、音频实时性和产线测试结论的四项问题。</p>
+    </div>
+  </div>
+
+  <div class="toolbar" aria-label="问题与验证筛选">
+    <span class="toolbar-label">类别</span>
+    <button type="button" class="chip risk-filter" data-riskcat="all" aria-pressed="true">全部</button>
+    <button type="button" class="chip risk-filter" data-riskcat="high" aria-pressed="false">高优先级</button>
+    <button type="button" class="chip risk-filter" data-riskcat="medium" aria-pressed="false">中优先级</button>
+    <button type="button" class="chip risk-filter" data-riskcat="limit" aria-pressed="false">物理限制</button>
+  </div>
+  <div class="risk-grid" id="risk-grid"></div>
+
+  <div class="table-wrap" style="margin-top:16px">
+    <table>
+      <caption>“文档 / 注释 / 网页文案”与“源码实际实现”偏差对照表</caption>
+      <thead><tr><th scope="col">位置</th><th scope="col">说法</th><th scope="col">源码事实</th></tr></thead>
+      <tbody>
+        <tr><td>README、通俗版解读</td><td>默认固件同时跑“鸟声识别 + 声源定位”</td><td><code>APP_MODE</code> 二选一；默认 DOA 不推理，链接镜像中无模型标签</td></tr>
+        <tr><td>设备网页 <code>web_page.html</code></td><td>阵列半径 25 mm、麦克风间距 50 mm</td><td>半径 40 mm、对径 80 mm（相邻约 56.57 mm）</td></tr>
+        <tr><td>设备网页系统卡片</td><td>固定阈值 0.60</td><td>0.60 是模型元数据阈值，未接入决策；实际用原始 0.85、平滑 0.58、边际 0.16 等</td></tr>
+        <tr><td>设备网页“检测次数”</td><td>语义上像鸟叫事件次数</td><td>每条 <code>detected=true</code> 的 SSE 消息 +1，约 10 Hz 累计检出推送帧数</td></tr>
+        <tr><td><code>ei_inference.h:28</code></td><td>样本数应为 15488</td><td>模型元数据 <code>EI_CLASSIFIER_RAW_SAMPLE_COUNT = 32000</code>（2 秒）</td></tr>
+        <tr><td><code>board_test.c:882-883</code></td><td>自检 Wi-Fi 项报告连接成功</td><td><code>wifi_server_init()</code> 为 void 且离线直接返回，随后无条件写 PASS</td></tr>
+        <tr><td><code>board_test.c</code> 蜂鸣器/退避注释</td><td>4 kHz PWM、低电平响；Wi-Fi 退避 1,2,4,8,5 秒</td><td>LEDC 设 2000 Hz；<code>WIFI_MAX_RETRY=3</code>，实际只等 1、2、4 秒</td></tr>
+        <tr><td><code>replay_doa_pipeline.py</code></td><td>描述为重放当前实际 C 处理段</td><td>主体提取自 <code>main.c</code>，但双峰主可见参数传 <code>display</code> 和灯位中心角，实机传 <code>s_led_lit</code> 和连续角</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="margin:24px 0 6px;font-size:1.2rem">本次分析的验证证据与边界</h3>
+  <div class="verify-strip">
+    <article class="verify-card"><span class="badge badge-green">✓ 已通过</span><strong>8 组核心 C 测试</strong><p>本机 macOS 用 Clang 直接编译全部 8 个 C 测试入口运行，退出码全部为 0。</p></article>
+    <article class="verify-card"><span class="badge badge-green">✓ 已通过</span><strong>网页罗盘测试 3 项</strong><p>test_web_compass.py 全部通过：罗盘象限映射、角度归一化、无距离/校准按钮。</p></article>
+    <article class="verify-card"><span class="badge badge-green">✓ 已通过</span><strong>ESP-IDF 固件构建</strong><p>使用本机 ESP-IDF v5.5.1（README 标称 v5.4.2 未装）完整编译链接默认固件成功。</p></article>
+    <article class="verify-card"><span class="badge badge-amber">未在真机执行</span><strong>烧录与声学实测</strong><p>本次未烧录开发板、未做现场声学精度或 Wi-Fi 并发压力测试；网页仿真不等同实测。</p></article>
+  </div>
+</section>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-links">
+      <a href="./程序功能与架构分析.md">完整 Markdown 架构分析</a>
+      <a href="../README.md">项目 README</a>
+      <a href="./项目解读-通俗版.md">通俗版项目解读</a>
+      <a href="./新人指南.md">开发与调试指南</a>
+      <a href="./参数与动态灯效说明.md">参数与动态灯效说明</a>
+      <a href="../tools/README.md">PC 工具说明</a>
+    </div>
+    <p>本页面为离线单文件交互文档（原生 HTML/CSS/JS，无外部脚本或字体请求）。对应代码基线：Git <code>main</code> @ <code>bbb047a</code>。所有阈值与源码路径均可在同目录 Markdown 分析文档中进一步查阅。</p>
+  </div>
+</footer>
+
+<script>
+(() => {
+  "use strict";
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const norm360 = (v) => ((v % 360) + 360) % 360;
+  const distDeg = (a, b) => { const d = Math.abs(a - b); return d > 180 ? 360 - d : d; };
+  const fmtDeg = (v) => `${norm360(v).toFixed(1)}°`;
+  const LED_ANGLES = [0, 337.5, 315, 292.5, 270, 247.5, 225, 202.5, 180, 157.5, 135, 112.5, 90, 67.5, 45, 22.5];
+  const nearestLed = (angle) => {
+    const a = norm360(angle);
+    let best = 0, bestD = 361;
+    LED_ANGLES.forEach((la, i) => { const d = distDeg(a, la); if (d < bestD) { bestD = d; best = i; } });
+    return best;
+  };
+  const calibrate = (raw) => norm360(180 - raw);
+
+  let liveTimer = 0;
+  function announce(msg) {
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => { $("#sr-status").textContent = msg; }, 180);
+  }
+
+  const LAYERS = {
+    hw: "硬件与采集",
+    dsp: "信号与核心算法",
+    decision: "跟踪与决策门控",
+    out: "灯效、网络与诊断输出"
+  };
+
+  const MODE_INFO = {
+    doa: {
+      title: "默认：声源定位模式",
+      badge: "当前源码默认",
+      badgeCls: "badge-green",
+      desc: "麦克风 48 kHz 采集 → 带通 → SRP 空间图 → 跟踪与门控 → 灯效场景和 SSE 罗盘。",
+      facts: [
+        "audio_task 在 Core1（优先级 5），50 Hz 灯效与日志在 Core0",
+        "不创建 inference_task，SSE 固定 bird=0、noise=1、detected=false",
+        "实测链接镜像 0x4d8f0（310 KiB），未链入鸟声模型权重"
+      ],
+      scenarioSet: ["move", "snap", "mirror", "nearfield", "dual"]
+    },
+    cls: {
+      title: "音色识别编译分支（APP_MODE=2）",
+      badge: "需改头文件重烧",
+      badgeCls: "badge-violet",
+      desc: "48 kHz 原始音频经选麦、抗混叠抽取与 AGC 到 16 kHz，再由 Core0 跑 MFCC + TFLite Micro INT8。",
+      facts: [
+        "Core1 填充 32000 样本（2 秒）单缓冲，Core0 优先级 3 异步推理",
+        "灯效不走 50 Hz 场景任务，检出目标时直接全环红亮",
+        "网页 mode='cls' 隐藏罗盘，角度字段恒为 0；窗间推理空档不采新窗"
+      ],
+      scenarioSet: ["bird", "falsepos", "silence"]
+    },
+    stream: {
+      title: "连续四通道 PCM 流诊断（DOA_PCM_STREAM=ON）",
+      badge: "诊断专用构建",
+      badgeCls: "badge-amber",
+      desc: "只初始化 I2S 与 ES7210（灯环初始化后熄灭），随后通过 USB Serial/JTAG 输出带 CRC32 的二进制音频帧。",
+      facts: [
+        "正常定位、AI、Wi-Fi、灯效任务、日志任务全部不启动",
+        "串口命令 R 开始、S 停止；全局日志级别设为 ESP_LOG_NONE",
+        "主机 capture_doa_stream.py 校验序号、DMA 溢出与 CRC 后存 WAV"
+      ],
+      scenarioSet: []
+    },
+    test: {
+      title: "外设例程 / 生产自检（RUN_EXAMPLE_*）",
+      badge: "入口直接分派",
+      badgeCls: "badge-blue",
+      desc: "app_main 在 run_bird_doa_demo 之前检查 examples.h 宏；命中后进入对应例程或 board_test_start()。",
+      facts: [
+        "7 个独立例程覆盖 I2C、ADC、UART、RGB、ES7210 录音、USB、BLE",
+        "自检在 Core0 跑 7 步流程，麦克风按 16 kHz 逐通道顺序各录 5 秒",
+        "存在“未测先 PASS”与 GPIO1 与灯环数据脚重叠等产线风险"
+      ],
+      scenarioSet: []
+    }
+  };
+
+  const ALL_MODES = ["doa", "cls", "stream", "test"];
+  const MODULES = [
+    {
+      id: "mics", tag: "HW · 4 MEMS", title: "4 麦十字麦克风阵列", sub: "r=40 mm · 对径 80 mm", layer: "hw", modes: ALL_MODES,
+      x: 24, y: 36, w: 180, h: 78,
+      paths: [{ path: "main/doa/gcc_phat.h:11", label: "阵列半径与声速宏" }, { path: "main/main.c:447-455", label: "解交织通道顺序" }],
+      desc: "四颗 SPH1642HT5H 以十字排列同步拾音。方向估计利用微秒级到达时间差，四通道必须同频同步采样。",
+      io: "声压波 → 四路模拟信号（ch0=MIC1@270°、ch1=MIC2@180°、ch2=MIC3@0°、ch3=MIC4@90°）",
+      points: ["半径 40 mm，最远对径 80 mm：最大 TDOA ≈233 µs，48 kHz 下约 11.2 个样本", "通道顺序与 s_mic_pos_m 坐标表强绑定，改接线或槽位必须同步改坐标", "十字阵列中心对称，>2.14 kHz 易出现对侧镜像峰"],
+      related: ["es7210", "srp", "nearfield"]
+    },
+    {
+      id: "es7210", tag: "CODEC · I2C/I2S TDM", title: "ES7210 四通道音频 ADC", sub: "30 dB 模拟 · +12 dB 数字", layer: "hw", modes: ALL_MODES,
+      x: 24, y: 132, w: 180, h: 86,
+      paths: [{ path: "main/main.c:317-442", label: "I2S TDM 与 ES7210 初始化" }],
+      desc: "负责模拟前端放大、ADC 转换与四槽 TDM 串行输出；主控通过 I2C0 写寄存器配置它。",
+      io: "I2C0(GPIO8/9) 控制；I2S MCLK=16/BCLK=18/WS=17/DIN=15 → 4ch PCM",
+      points: ["首选 7 位地址 0x40，扫描 0x40~0x43；配置失败重试 3 次、间隔 50 ms", "Philips I2S 格式、MCLK 倍率 256（12.288 MHz）、16 bit、48 kHz", "DMA 12×384=4608 帧 ≈96 ms 余量；溢出回调累加 s_rx_overflows", "本板无 DAC，dout=-1，不支持音频回放"],
+      related: ["mics", "audio", "bandpass", "diag"]
+    },
+    {
+      id: "audio", tag: "FREERTOS · CORE 1 PRIO 5", title: "audio_task 主编排器", sub: "21.33 ms 帧 · 栈 8192 B", layer: "hw", modes: ["doa", "cls"],
+      x: 24, y: 252, w: 180, h: 116,
+      paths: [{ path: "main/main.c:854-1225", label: "audio_task 主循环" }],
+      desc: "全系统实时性最强的任务：读取交织样本、解交织，并按 APP_MODE 走 DOA 或 CLS 分支，最后做 100 ms 周期的 SSE 推送。",
+      io: "I2S DMA 缓冲（1024×4 int16）→ DOA 结果/场景/日志，或 EI 推理窗口",
+      points: ["检测到 DMA 溢出时清 SRP 历史与滤波器并跳过该帧，避免拼接波形误导方向", "DOA/CLS 共享 s_result_mtx（10 ms 超时）保护角度与分类置信", "处理超 21 ms 时最多每 250 ms vTaskDelay(1) 一次，让 IDLE 喂看门狗", "注意：SSE 发送在它内部同步执行（见并发风险卡）"],
+      related: ["es7210", "bandpass", "decim", "wifi"]
+    },
+    {
+      id: "bandpass", tag: "DSP · 4 CHANNEL", title: "分通道带通滤波", sub: "≈300 Hz ~ 6 kHz · 一阶 HP+LP", layer: "dsp", modes: ["doa"],
+      x: 232, y: 36, w: 196, h: 86,
+      paths: [{ path: "main/main.c:457-490", label: "bandpass_for_gcc_i16" }, { path: "main/main.c:170-172", label: "滤波系数" }],
+      desc: "四路独立一阶高通（α=0.962）与一阶低通（α=0.440）串联，跨帧保持滤波器状态，抑制带外噪声。",
+      io: "解交织 int16 四通道 → s_ch_gcc 带内样本 + 滤波后带内 RMS brms",
+      points: ["输出限幅在 [-32768, 32767] 并 lrintf 取整", "滤波状态在 DMA 溢出时一并清零", "SRP 频域加权同样只在 300~6000 Hz 内累加"],
+      related: ["es7210", "srp", "event"]
+    },
+    {
+      id: "event", tag: "DOA · GATING & ONSET", title: "瞬态事件与声源激活", sub: "doa_event.c + 噪声底", layer: "dsp", modes: ["doa"],
+      x: 232, y: 142, w: 196, h: 96,
+      paths: [{ path: "main/doa/doa_event.c", label: "事件与弱证据规则" }, { path: "main/main.c:728-778", label: "update_source_active" }],
+      desc: "从 2 ms 短块 RMS、峰均比、空间分数、置信和对侧比中识别突发 onset 或低声压相干信号，决定能否走快速通道。",
+      io: "宽带/带内 RMS、2 ms 峰值、SRP 分数与镜像比 → source_active、analyze_instant、transient_doa",
+      points: ["噪声底下降快（α=0.06）、未激活时上升极慢（α=0.0008，约 26.7 s）", "强瞬态：tr≥0.03、整帧≥0.01、峰均比≥2.25、score≥0.025；快速路径还需 instant_conf≥0.16", "弱空间证据需 brms≥max(.0003, 1.3×floor)、conf≥.16、mirror<.6、超过零延时共模 .0005", "镜像比 instant_mirror≥0.60 时拒绝瞬态单帧锁定"],
+      related: ["bandpass", "srp", "nearfield", "tracker"]
+    },
+    {
+      id: "srp", tag: "CORE ALGO · GCC/SRP", title: "加权复数互谱 SRP-PHAT", sub: "180 格 × 2° · 双峰候选", layer: "dsp", modes: ["doa"],
+      x: 456, y: 36, w: 212, h: 96,
+      paths: [{ path: "main/doa/gcc_phat.c", label: "空间谱主实现" }, { path: "main/doa/gcc_phat.h", label: "输出结构体" }],
+      desc: "对四路做 Hann 加窗与 1024 点 FFT，计算 6 个麦对的复数互谱 EMA、相干性与前景频谱加权，再对全向 180 格搜索。",
+      io: "四路带通 PCM → angle_deg、score、confidence、mirror_ratio、instant_*、display_peaks[]",
+      points: ["频点权重 sqrt(1800 Hz / f)，乘 coherence² 与前景权重 sqrt(wi·wj)", "瞬时轮廓用当前帧互谱；持续轮廓先积分复数互谱再生成相关图并做空间图 EMA（.33 / .15）", "相关读取四点三次插值，峰值抛物线亚 bin 偏移限幅 ±0.5 bin", "活跃麦能量 ≥ 最强麦 2%，少于 3 麦拒绝；对侧比 mirror_ratio 供上层防镜像", "显示双峰额外要求间隔≥60°、次峰≥主峰 55%、突出度≥.12、≥4 麦对支持"],
+      related: ["bandpass", "event", "tracker", "nearfield", "scene"]
+    },
+    {
+      id: "nearfield", tag: "FALLBACK · 近场削顶", title: "onset 球面波兜底拟合", sub: "在 main.c 内实现", layer: "dsp", modes: ["doa"],
+      x: 456, y: 150, w: 212, h: 86,
+      paths: [{ path: "main/main.c:558-653", label: "onset_doa_estimate" }, { path: "main/main.c:979-998", label: "调用条件" }],
+      desc: "近处拍手把 ADC 削平时，互相关与 SRP 波形失真；改看各通道首次越过自身峰值 30% 的时刻（直达波先到）。",
+      io: "原始未滤波四通道 + clip_count → 拟合角与残差，成功后 tracker_confidence=0.65",
+      points: ["触发：总削顶样本 > frames/2（>512）、tr≥0.010、链路过载且 SRP 不可用", "在 4 个距离（0.15/0.25/0.45/2.0 m）× 180 个 2° 方位搜索球面路径差", "6 对时差拟合 RMS 残差 ≤2.5 个采样点才接受"],
+      related: ["mics", "srp", "event", "tracker"]
+    },
+    {
+      id: "tracker", tag: "DOA · TRACKER", title: "doa_tracker 主方向跟踪", sub: "α-β + 跳变确认 + 防镜像", layer: "decision", modes: ["doa"],
+      x: 696, y: 36, w: 212, h: 92,
+      paths: [{ path: "main/doa/doa_tracker.c", label: "跟踪器实现" }, { path: "main/main.c:1040-1050", label: "普通/瞬态接口分派" }],
+      desc: "把原始标定角平滑成稳定方向：小移动按档位 α-β 平滑，>60° 大跳变先做向量候选累计确认后直接跳变并重置速率。",
+      io: "raw 标定角 + conf + localization_valid（或瞬态接口）→ angle / held_angle 与 tracker_updated",
+      points: ["α-β 临界阻尼：β=α²/(2-α)；小移动 α=.15/.28/.35/.45", ">120° 对侧普通跳变：conf<.18 拒绝，否则 5 次观测；不享受高置信直通", "非对侧 >60° 且 conf≥.35 仅需 2 帧；候选散布容差 20°", "瞬态锁定后 6 帧保护期，期间普通大跳变直接拒绝；静默 15 帧后重置冷启动（5 帧获取）"],
+      related: ["srp", "nearfield", "event", "gate"]
+    },
+    {
+      id: "gate", tag: "DISPLAY · HYSTERESIS", title: "doa_display_gate 显示门控", sub: "14° 回差 · 5° 死区 · 2 帧候选", layer: "decision", modes: ["doa"],
+      x: 696, y: 146, w: 212, h: 92,
+      paths: [{ path: "main/doa/doa_display_gate.c", label: "门控实现" }, { path: "main/main.c:1117-1138", label: "LED 保持计数" }],
+      desc: "专管对外显示角度（网页）和灯位切换稳定性，不改主跟踪器内部状态。",
+      io: "tracker_updated、source_active、localization_valid、angle → display_angle 与 display_active",
+      points: ["距当前灯位中心 <14° 不启动换灯候选；换灯候选需连续 2 帧", "未换灯位时角度变化不足 5° 不更新 display_angle（网页防抖）", "source_active=false 立即关显示；弱能量定位被拒保持最多 15 帧（~320 ms）", "另由 main.c 的 LED_OFF_HOLD_FRAMES=45（~960 ms）延迟撤灯"],
+      related: ["tracker", "scene", "serial", "wifi"]
+    },
+    {
+      id: "decim", tag: "CLS DSP · 48k→16k", title: "选麦、抗混叠抽取与 AGC", sub: "12 抽头 FIR · 3:1 抽取", layer: "dsp", modes: ["cls"],
+      x: 232, y: 276, w: 196, h: 92,
+      paths: [{ path: "main/main.c:656-726", label: "选通道与 ei_decim_push" }, { path: "main/main.c:1054-1088", label: "AGC 与窗口填充" }],
+      desc: "只在开始新窗口时选 RMS 最强通道，用 Hamming sinc FIR 滤除 8 kHz 以上成分后每 3 取 1，并做受限 AGC。",
+      io: "单路 48 kHz int16 → 16 kHz 加权后 int16 样本流",
+      points: ["当前通道需被最强通道超过 1.35 倍才切换；整个 2 s 窗口内通道固定", "AGC 目标 RMS .045，低于 .0012 不放大，增益限幅 0.70~6.00，EMA α=.09", "每开新窗口重置 FIR 相位与历史；增益平滑状态跨窗口保留"],
+      related: ["audio", "eibuf", "ei"]
+    },
+    {
+      id: "eibuf", tag: "CLS BUFFER · 单缓冲队列", title: "EI 窗口缓冲所有权移交", sub: "32000 int16 ≈ 62.5 KiB", layer: "dsp", modes: ["cls"],
+      x: 232, y: 388, w: 196, h: 86,
+      paths: [{ path: "main/main.c:1054-1106", label: "free / ready 队列" }],
+      desc: "只有 1 个模型窗口缓冲区，通过 free_queue 与 ready_queue 在 Core1 和 Core0 间移交所有权，杜绝推理时覆写。",
+      io: "抽取后样本填满 32000 → inference_job_t 投 ready_queue；推理完归还 free_queue",
+      points: ["窗口攒满需 96000 个 48 kHz 样本（约 93.75 帧）", "推理未完成、free_queue 空时，后续音频帧不累积进下一窗（非无缝滑窗）", "ready_queue 满则归还 free 槽并打印 Inference queue full 警告"],
+      related: ["decim", "ei", "audio"]
+    },
+    {
+      id: "ei", tag: "AI · CORE 0 PRIO 3", title: "inference_task 与 MFCC 模型", sub: "MFCC 1287 维 · TFLite INT8", layer: "dsp", modes: ["cls"],
+      x: 456, y: 276, w: 212, h: 100,
+      paths: [{ path: "main/main.c:782-849", label: "inference_task" }, { path: "main/bird_ai/ei_inference.cpp", label: "EI 包装与标签聚合" }, { path: "bird-sound-cpp-mcu-v2/model-parameters/model_variables.h:49-104", label: "模型配置" }],
+      desc: "在 Core0 运行完整 Edge Impulse 流水线。模型 deploy v14 输入 2 秒，MFCC 特征 1287 维，识别家麻雀、环颈鹦鹉与噪声 3 类。",
+      io: "32000@16kHz 窗口 → bird_confidence（两鸟种之和）与 noise_confidence",
+      points: ["window_rms < 0.0015 触发静音门控：不跑模型，但设 bird=0/noise=1 继续走平滑与退出逻辑", "TFLite Micro INT8，Arena 8723 B，量化 scale=0.00390625", "标签仅 housesparrow + roseringedparakeet 合并为 bird，其余鸟鸣未必覆盖", "分类 AGC 与定位灯光强度完全独立"],
+      related: ["eibuf", "bird"]
+    },
+    {
+      id: "bird", tag: "AI DECISION · STATE", title: "bird_decision 进出状态机", sub: "EMA 0.55 + 2 窗口确认", layer: "decision", modes: ["cls"],
+      x: 696, y: 388, w: 212, h: 100,
+      paths: [{ path: "main/bird_ai/bird_decision.c", label: "纯 C 决策状态机" }, { path: "main/main.c:1211", label: "CLS 全红灯指示" }],
+      desc: "综合原始置信和 EMA 平滑置信做迟滞状态机，过滤孤立的类鸟噪声误报；在网页显示层另加 DOA_BIRD_CONF_GATE=0.40（只对 CLS 有意义）。",
+      io: "原始/平滑 bird、noise → detected（供 CLS 全红 LED 与 SSE）",
+      points: ["进入需同时：raw_bird≥.85、smooth_bird≥.58、raw 差≥.16、平滑差≥0，连续 2 窗", "退出快车道：raw_noise≥.85 或 raw_bird≤.35，当窗立即退出（静音窗也会立刻退出）", "普通退出：raw_noise≥.70 / smooth_noise≥.62 / smooth_bird≤.38 连续 2 窗"],
+      related: ["ei", "wifi", "ring"]
+    },
+    {
+      id: "scene", tag: "LED SCENE · 双峰确认", title: "doa_led_scene 场景确认", sub: "最多 2 源 · 500 ms + 12 帧", layer: "decision", modes: ["doa"],
+      x: 696, y: 276, w: 212, h: 92,
+      paths: [{ path: "main/doa/doa_led_scene.c", label: "双源确认逻辑" }],
+      desc: "只决定提交给灯效动画的 0/1/2 个声源，绝不回写主跟踪器。把空间候选峰、主可见方向和能量门限合成稳定场景。",
+      io: "空间 display_peaks、主可见性、连续主跟踪角、brms/floor、now_ms → led_effect_scene_t",
+      points: ["双峰条件：pair_usable、2 个候选、各自方向 RMS>噪声底、间隔≥60°", "连续匹配容差 18°、间隔 ≤120 ms；累计 ≥12 帧且 ≥500 ms 才确认", "峰序交换按角距离总和最小配对；已确认双源允许 120 ms 短暂缺峰桥接", "未确认时无 1 个双源场景就回退到连续主跟踪角 s_effect_direction 单源"],
+      related: ["gate", "srp", "effects"]
+    },
+    {
+      id: "mapping", tag: "COORD · 标定与灯位", title: "direction_mapping 坐标映射", sub: "board = 180 − raw", layer: "decision", modes: ["doa"],
+      x: 696, y: 510, w: 212, h: 80,
+      paths: [{ path: "main/doa/direction_mapping.c", label: "标定与 16 灯映射" }],
+      desc: "统一 SRP 坐标系到板面坐标系，并维护 16 颗灯的非直观电气角度表。",
+      io: "SRP 原始角 ↔ 板面角 ↔ 灯像素索引 0~15",
+      points: ["标定公式：board_angle = (180° - raw_angle) mod 360°", "pixel0=0°、pixel1=337.5°……板面角增大时像素下标减小", "纯函数模块，跨平台测试最容易覆盖"],
+      related: ["srp", "scene", "gate"]
+    },
+    {
+      id: "effects", tag: "ANIMATION · 纯渲染状态", title: "led_effects 连续动画合成", sub: "呼吸 / 跟随 / 10% 暗尾灯", layer: "out", modes: ["doa"],
+      x: 936, y: 146, w: 240, h: 112,
+      paths: [{ path: "main/led/led_effects.c", label: "动画状态推进" }, { path: "main/led/led_effects_config.h", label: "集中灯效参数" }],
+      desc: "不碰硬件的纯函数式动画推进。按真实毫秒 dt 计算双轨位置、亮度包络、颜色与尾迹，再合成到 16 像素数组。",
+      io: "场景 sources[]（角度、强度）+ now_ms → 16 组 RGB 字节",
+      points: ["强度 = 噪声功率相减后映射 [-60,-25] dBFS → 0~1；亮度 PWM 8~80", "3 个同向小步（.25~12°）判定为连贯运动；孤立阶跃确认 120 ms，≥67.5° 大跳确认 180 ms", "尾灯仅单源移动时出现，最高主灯 10%、停止后 160 ms 淡出；双源只画两颗主灯", "呼吸周期 1.8 s、最低 70% 峰值；attack 35 ms / release 180 ms"],
+      related: ["scene", "ring"]
+    },
+    {
+      id: "ring", tag: "HARDWARE OUT · RMT DMA", title: "led_indicator + WS2812 灯环", sub: "Core0 50 Hz 任务 · GPIO1", layer: "out", modes: ALL_MODES,
+      x: 936, y: 278, w: 240, h: 90,
+      paths: [{ path: "main/led/led_indicator.c", label: "邮箱、50Hz 任务与 RMT 驱动" }],
+      desc: "DOA 下用自旋锁保护最新场景邮箱，独立 50 Hz 任务渲染并经 RMT DMA 一次刷新；CLS 下由 audio_task 直接调用全亮/熄灭接口。",
+      io: "led_submit_scene 或 led_update_detection → WS2812 GPIO1",
+      points: ["场景超过 LED_EFFECT_STALE_MS=200 ms 未更新自动清空", "与上一帧像素完全相同不刷新，避免无谓 RMT 发送", "DMA=512 symbols 容纳整条 16 灯帧，降低 Wi-Fi 忙时 RMT 断粮乱闪"],
+      related: ["effects", "scene", "bird"]
+    },
+    {
+      id: "serial", tag: "DEBUG OUT · LOG QUEUE", title: "doa_log_task 异步诊断日志", sub: "Core0 prio 2 · 队列深 16", layer: "out", modes: ["doa"],
+      x: 936, y: 36, w: 240, h: 86,
+      paths: [{ path: "main/main.c:259-283", label: "doa_log_task" }, { path: "main/main.c:1148-1177", label: "非阻塞投递" }],
+      desc: "把多浮点格式化和大段 UART 打印从音频主力任务剥离，保证日志洪峰不会直接阻塞 I2S 消费。",
+      io: "doa_diagnostic_t 结构体 → USB/串口文本 DOA=... 日志",
+      points: ["默认每 16 帧（~341 ms）一次，声源开关、瞬态、快照或异常附近额外记录", "xQueueSend(...,0) 非阻塞：队列满直接丢日志", "对齐时间轴用日志里的 frame_ms，不要按日志行数推算时间"],
+      related: ["gate", "tracker", "srp"]
+    },
+    {
+      id: "wifi", tag: "NETWORK · WIFI STA / HTTP / SSE", title: "wifi_server 网络服务", sub: "HTTP / 与 /events · 100 ms SSE", layer: "out", modes: ["doa", "cls", "test"],
+      x: 936, y: 388, w: 240, h: 96,
+      paths: [{ path: "main/wifi/wifi_server.c", label: "Wi-Fi、HTTP 与 SSE" }, { path: "main/wifi/wifi_server.h", label: "凭据与接口" }],
+      desc: "可选 Station 联网（无凭据或 3 次重试失败则离线运行），启动 HTTP server 并提供嵌入式页面与最多 4 路 SSE 客户端推送。",
+      io: "angle、bird/noise 置信、detected → data: {...} JSON SSE 流",
+      points: ["WIFI_PS_NONE、国家码 CN 信道 1~13、最大发射功率 78（19.5 dBm）", "手动构造 HTTP chunked 帧；EAGAIN/EWOULDBLOCK/ENOMEM 跳帧，其他错误移除 fd", "风险：推送由 audio_task 同步调用阻塞 send(flags=0)，且 s_sse_fds 跨任务无锁", "风险：断连事件回调里 vTaskDelay 会阻塞默认事件循环；放弃后无自动重连"],
+      related: ["gate", "bird", "web"]
+    },
+    {
+      id: "web", tag: "CLIENT · 嵌入式网页", title: "web_page.html 设备罗盘面板", sub: "Canvas 罗盘 + SSE EventSource", layer: "out", modes: ["doa", "cls"],
+      x: 936, y: 504, w: 240, h: 96,
+      paths: [{ path: "main/wifi/web_page.html", label: "内嵌网页与 Canvas 脚本" }],
+      desc: "通过 CMake EMBED_TXTFILES 编译进固件。浏览器无需装 App，SSE 自动重连；CLS 模式隐藏罗盘卡片。",
+      io: "/events SSE JSON → 罗盘指针、角度数字、置信条、检出计数",
+      points: ["指针公式含 pointerOffset=45°，与标签 45° 偏移一致（有专门 pytest 锁定）", "静态参数过期：写 25 mm / 50 mm / 阈值 0.60，而实际是 40 mm / 80 mm 与决策状态机", "默认 DOA 模式分类卡仍显示，并恒为“噪音 100%”；dCnt 统计 SSE 帧数"],
+      related: ["wifi"]
+    },
+    {
+      id: "diag", tag: "DIAGNOSTIC · USB PCM", title: "doa_pcm_stream 无损流采集", sub: "DOA_PCM_STREAM=ON 专用", layer: "out", modes: ["stream"],
+      x: 24, y: 556, w: 180, h: 84,
+      paths: [{ path: "main/doa/doa_pcm_stream.c", label: "二进制协议与任务" }],
+      desc: "为精确算法回放设计的原始 4ch 采集通道。暂停所有正常算法和联网，避免二进制流与文本日志混在一起。",
+      io: "USB 命令 R/S ↔ 32 B 头 + 8192 B 交织 PCM 帧",
+      points: ["头含 magic、序号、帧数、Fs、溢出增量、设备毫秒时间戳、CRC32", "写失败自动停用 I2S；全局日志设为 ESP_LOG_NONE"],
+      related: ["es7210", "web"]
+    },
+    {
+      id: "examples", tag: "STANDALONE · 7 EXAMPLES", title: "7 个独立外设例程", sub: "examples.h 宏分派", layer: "hw", modes: ["test"],
+      x: 232, y: 556, w: 196, h: 84,
+      paths: [{ path: "main/examples/examples.h", label: "RUN_EXAMPLE_* 开关" }, { path: "main/examples", label: "例程源码目录" }],
+      desc: "每个例程独占入口循环，互不启动主程序任务，适合硬件排障与教学演示。",
+      io: "对应外设 GPIO / 总线 ↔ 串口或 BLE 输出",
+      points: ["I2C 扫描例程复用 I2C0/1 端口扫三组引脚，扫完 5 秒自动重启", "UART 例程需外部交叉连接 12↔48、13↔47", "BLE 例程提供 0x1234 服务与 0x1235 读写/Notify 回显特征"],
+      related: ["es7210", "ring"]
+    },
+    {
+      id: "board_test", tag: "PRODUCTION · SELF-TEST", title: "board_test 生产自检流程", sub: "Core0 任务 · 16 KiB 栈", layer: "hw", modes: ["test"],
+      x: 456, y: 556, w: 212, h: 84,
+      paths: [{ path: "main/board_test/board_test.c", label: "board_test_run" }, { path: "tools/upload_server.py", label: "PC 上传接收服务" }],
+      desc: "按 Wi-Fi、I2C 排针与 ES7210 总线、ADC 监控、RGB、蜂鸣器、麦克风录音上传、UART 回环顺序测试。",
+      io: "外设激励与录音 → PASS/FAIL 串口日志 + HTTP WAV 上传",
+      points: ["上传前先扫本网段 .1~.254 的 8080 端口发现 PC 服务；无服务则仅本地测 RMS", "4 个麦克风按 16 kHz 依次各录 5 秒单声道 WAV 上传（总计 20 秒窗口）", "多处后台任务启动即记 PASS，Wi-Fi 离线也记 PASS，最终汇总早于后台结果"],
+      related: ["wifi", "ring"]
+    }
+  ];
+
+  const MODULE_MAP = Object.fromEntries(MODULES.map((m) => [m.id, m]));
+
+  const EDGES = [
+    { from: "mics", to: "es7210", modes: ALL_MODES, kind: "shared" },
+    { from: "es7210", to: "audio", modes: ["doa", "cls"], kind: "shared" },
+    { from: "audio", to: "bandpass", modes: ["doa"], kind: "doa" },
+    { from: "audio", to: "event", modes: ["doa"], kind: "doa" },
+    { from: "bandpass", to: "srp", modes: ["doa"], kind: "doa" },
+    { from: "event", to: "srp", modes: ["doa"], kind: "doa" },
+    { from: "srp", to: "nearfield", modes: ["doa"], kind: "doa" },
+    { from: "srp", to: "tracker", modes: ["doa"], kind: "doa" },
+    { from: "nearfield", to: "tracker", modes: ["doa"], kind: "doa" },
+    { from: "tracker", to: "gate", modes: ["doa"], kind: "doa" },
+    { from: "srp", to: "scene", modes: ["doa"], kind: "doa" },
+    { from: "gate", to: "scene", modes: ["doa"], kind: "doa" },
+    { from: "gate", to: "serial", modes: ["doa"], kind: "doa" },
+    { from: "gate", to: "wifi", modes: ["doa"], kind: "doa" },
+    { from: "scene", to: "effects", modes: ["doa"], kind: "doa" },
+    { from: "effects", to: "ring", modes: ["doa"], kind: "doa" },
+    { from: "scene", to: "mapping", modes: ["doa"], kind: "doa", via: [[686, 322], [686, 550]] },
+    { from: "audio", to: "decim", modes: ["cls"], kind: "cls" },
+    { from: "decim", to: "eibuf", modes: ["cls"], kind: "cls" },
+    { from: "eibuf", to: "ei", modes: ["cls"], kind: "cls" },
+    { from: "ei", to: "bird", modes: ["cls"], kind: "cls" },
+    { from: "bird", to: "wifi", modes: ["cls"], kind: "cls" },
+    { from: "bird", to: "ring", modes: ["cls"], kind: "cls" },
+    { from: "wifi", to: "web", modes: ["doa", "cls"], kind: "shared" },
+    { from: "es7210", to: "diag", modes: ["stream"], kind: "diag", via: [[12, 175], [12, 598]] },
+    { from: "diag", to: "web", modes: ["stream"], kind: "diag", via: [[114, 650], [1056, 650]] },
+    { from: "board_test", to: "wifi", modes: ["test"], kind: "diag", via: [[562, 656], [1056, 656]] }
+  ];
+
+  function buildArchPath(e, idx) {
+    const s = MODULE_MAP[e.from], t = MODULE_MAP[e.to];
+    const off = ((idx % 3) - 1) * 5;
+    if (e.via) {
+      const first = e.via[0], last = e.via[e.via.length - 1];
+      let startPt, endPt;
+      if (first[1] >= s.y + s.h) startPt = [s.x + s.w / 2, s.y + s.h];
+      else if (first[0] < s.x) startPt = [s.x, s.y + s.h / 2];
+      else startPt = [s.x + s.w, s.y + s.h / 2];
+      if (last[1] >= t.y + t.h) endPt = [t.x + t.w / 2, t.y + t.h];
+      else if (last[0] < t.x) endPt = [t.x, t.y + t.h / 2];
+      else if (last[0] > t.x + t.w) endPt = [t.x + t.w, t.y + t.h / 2];
+      else endPt = [t.x + t.w / 2, t.y + t.h];
+      return [startPt, ...e.via, endPt];
+    }
+    if (s.id === t.id) return [];
+    if (s.x === t.x) {
+      if (t.y > s.y && t.y >= s.y + s.h - 2) return [[s.x + s.w / 2, s.y + s.h], [t.x + t.w / 2, t.y]];
+      return [[s.x, s.y + s.h / 2], [s.x - 11, s.y + s.h / 2], [s.x - 11, t.y + t.h / 2], [t.x, t.y + t.h / 2]];
+    }
+    const channelX = Math.round((s.x + s.w + t.x) / 2) + off;
+    const sy = s.y + s.h / 2, ty = t.y + t.h / 2;
+    if (Math.abs(sy - ty) < 4) return [[s.x + s.w, sy], [t.x, ty]];
+    return [[s.x + s.w, sy], [channelX, sy], [channelX, ty], [t.x, ty]];
+  }
+
+  function toSvgD(pts, r = 7) {
+    if (pts.length < 2) return "";
+    let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const prev = pts[i - 1], cur = pts[i], next = pts[i + 1];
+      const d1 = Math.hypot(cur[0] - prev[0], cur[1] - prev[1]);
+      const d2 = Math.hypot(next[0] - cur[0], next[1] - cur[1]);
+      const rr = Math.min(r, d1 / 2, d2 / 2);
+      if (rr < 1) { d += ` L${cur[0]},${cur[1]}`; continue; }
+      const p1x = cur[0] + (prev[0] - cur[0]) * rr / d1, p1y = cur[1] + (prev[1] - cur[1]) * rr / d1;
+      const p2x = cur[0] + (next[0] - cur[0]) * rr / d2, p2y = cur[1] + (next[1] - cur[1]) * rr / d2;
+      d += ` L${p1x.toFixed(1)},${p1y.toFixed(1)} Q${cur[0].toFixed(1)},${cur[1].toFixed(1)} ${p2x.toFixed(1)},${p2y.toFixed(1)}`;
+    }
+    const last = pts[pts.length - 1];
+    return `${d} L${last[0].toFixed(1)},${last[1].toFixed(1)}`;
+  }
+
+  const state = {
+    mode: "doa",
+    layer: "all",
+    query: "",
+    selected: "audio",
+    simScenario: "move",
+    simTick: 0,
+    simMs: 0,
+    simStage: 0,
+    simRunning: false,
+    simTimer: null,
+    simLogs: [],
+    simState: null,
+    runCat: "all",
+    riskCat: "all",
+    faultId: "overflow"
+  };
+
+  const archNodeEls = new Map();
+  const edgeEls = [];
+
+  function initArchDom() {
+    const nodesRoot = $("#arch-nodes");
+    MODULES.forEach((m) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "arch-node";
+      b.dataset.module = m.id;
+      b.setAttribute("aria-pressed", m.id === state.selected ? "true" : "false");
+      b.style.setProperty("--x", `${m.x}px`);
+      b.style.setProperty("--y", `${m.y}px`);
+      b.style.setProperty("--w", `${m.w}px`);
+      b.style.setProperty("--h", `${m.h}px`);
+      b.innerHTML = `<span class="node-state" aria-hidden="true"></span><span class="node-tag">${esc(m.tag)}</span><span class="node-title">${esc(m.title)}</span><span class="node-sub">${esc(m.sub)}</span>`;
+      b.addEventListener("click", () => selectModule(m.id, { fromArch: true }));
+      nodesRoot.appendChild(b);
+      archNodeEls.set(m.id, b);
+    });
+
+    const edgesRoot = $("#arch-edges");
+    EDGES.forEach((e, idx) => {
+      const ns = "http://www.w3.org/2000/svg";
+      const g = document.createElementNS(ns, "g");
+      g.setAttribute("class", "edge-group");
+      g.dataset.from = e.from;
+      g.dataset.to = e.to;
+      g.dataset.modes = e.modes.join(",");
+      const p = document.createElementNS(ns, "path");
+      p.setAttribute("d", toSvgD(buildArchPath(e, idx)));
+      p.setAttribute("class", `edge-path edge-${e.kind}`);
+      g.appendChild(p);
+      edgesRoot.appendChild(g);
+      edgeEls.push({ g, e });
+    });
+
+    const tbody = $("#arch-alt-tbody");
+    tbody.innerHTML = MODULES.map((m) => `<tr><td><strong>${esc(m.title)}</strong></td><td>${esc(LAYERS[m.layer])}</td><td><code>${esc(m.paths[0].path.split(":")[0])}</code></td>${ALL_MODES.map((mode) => `<td>${m.modes.includes(mode) ? "✓ 执行" : "— 不运行"}</td>`).join("")}</tr>`).join("");
+  }
+
+  function matchesQuery(m) {
+    const q = state.query.trim().toLowerCase();
+    if (!q) return true;
+    const hay = [m.title, m.sub, m.tag, m.desc, m.io, LAYERS[m.layer], ...m.paths.map((p) => p.path), ...m.points].join(" ").toLowerCase();
+    return hay.includes(q);
+  }
+
+  function updateExplorerVisuals() {
+    const rel = new Set([state.selected]);
+    EDGES.forEach((e) => { if (e.from === state.selected) rel.add(e.to); if (e.to === state.selected) rel.add(e.from); });
+    let activeCount = 0, matchCount = 0;
+    MODULES.forEach((m) => {
+      const b = archNodeEls.get(m.id);
+      const active = m.modes.includes(state.mode);
+      const layerOk = state.layer === "all" || m.layer === state.layer;
+      const qOk = matchesQuery(m);
+      const match = layerOk && qOk;
+      if (active) activeCount++;
+      if (match) matchCount++;
+      b.classList.toggle("is-active", active);
+      b.classList.toggle("is-inactive", !active);
+      b.classList.toggle("is-selected", m.id === state.selected);
+      b.classList.toggle("is-related", rel.has(m.id) && m.id !== state.selected);
+      b.classList.toggle("is-search-dim", !match);
+      b.setAttribute("aria-pressed", m.id === state.selected ? "true" : "false");
+      b.setAttribute("aria-label", `${m.title}，${LAYERS[m.layer]}，${active ? "当前模式下运行" : "当前模式下不运行"}${m.id === state.selected ? "，已选中" : ""}`);
+    });
+    edgeEls.forEach(({ g, e }) => {
+      const modeOk = e.modes.includes(state.mode);
+      g.classList.toggle("is-active", modeOk);
+      g.classList.toggle("is-inactive", !modeOk);
+      g.classList.toggle("is-highlighted", modeOk && (e.from === state.selected || e.to === state.selected));
+    });
+    $("#arch-count").textContent = `${activeCount} 个运行模块 · 匹配 ${matchCount}/${MODULES.length}`;
+    const parts = [];
+    if (state.layer !== "all") parts.push(`层次：${LAYERS[state.layer]}`);
+    if (state.query.trim()) parts.push(`搜索：“${state.query.trim()}”`);
+    $("#filter-summary").textContent = parts.length ? parts.join(" · ") : "未设置筛选";
+    $$(".layer-chip").forEach((c) => c.setAttribute("aria-pressed", c.dataset.layer === state.layer ? "true" : "false"));
+    renderModuleCatalog();
+  }
+
+  function renderModuleCatalog() {
+    const list = MODULES.filter((m) => (state.layer === "all" || m.layer === state.layer) && matchesQuery(m));
+    $("#catalog-count").textContent = `显示 ${list.length} / ${MODULES.length}`;
+    $("#module-empty").hidden = list.length !== 0;
+    $("#module-catalog").innerHTML = list.map((m) => {
+      const active = m.modes.includes(state.mode);
+      return `<article class="module-card${m.id === state.selected ? " is-selected" : ""}" data-card-module="${m.id}">
+        <div class="module-card-head"><h3>${esc(m.title)}</h3><span class="badge ${active ? "badge-green" : ""}">${active ? "当前运行" : "当前不运行"}</span></div>
+        <p>${esc(m.desc)}</p>
+        <div class="module-card-foot"><code title="主要文件">${esc(m.paths[0].path.split(":")[0])}</code><button type="button" data-select-module="${m.id}">在架构图中定位</button></div>
+      </article>`;
+    }).join("");
+  }
+
+  function renderInspector() {
+    const m = MODULE_MAP[state.selected];
+    const active = m.modes.includes(state.mode);
+    const shortMode = { doa: "声源定位（默认）", cls: "音色识别", stream: "PCM 流诊断", test: "例程/自检" }[state.mode];
+    $("#inspector-mode").textContent = active ? `✓ 在${shortMode}中运行` : "○ 当前模式不执行此模块";
+    $("#inspector-mode").className = `badge ${active ? "badge-green" : "badge-amber"}`;
+    $("#inspector-layer").textContent = LAYERS[m.layer];
+    $("#inspector-title").textContent = m.title;
+    $("#inspector-paths").innerHTML = m.paths.map((p) => `<div class="path-row"><div><code>${esc(p.path)}</code><div style="font-size:11px;color:var(--subtle)">${esc(p.label)}</div></div><button type="button" class="copy-btn" data-copy-path="${esc(p.path.split(":")[0])}">复制路径</button></div>`).join("");
+    $("#inspector-desc").textContent = m.desc;
+    $("#inspector-io").innerHTML = `<div class="tag-list"><span class="tag">${esc(m.io)}</span></div>`;
+    $("#inspector-points").innerHTML = m.points.map((p) => `<li>${esc(p)}</li>`).join("");
+    const neighbors = new Set(m.related);
+    EDGES.forEach((e) => { if (e.from === m.id) neighbors.add(e.to); if (e.to === m.id) neighbors.add(e.from); });
+    $("#inspector-rel").innerHTML = Array.from(neighbors).filter((id) => MODULE_MAP[id]).slice(0, 8).map((id) => `<button type="button" data-related-module="${id}">${esc(MODULE_MAP[id].title)}</button>`).join("");
+  }
+
+  function selectModule(id, opts = {}) {
+    if (!MODULE_MAP[id]) return;
+    state.selected = id;
+    if (opts.resetFilters) {
+      state.layer = "all";
+      state.query = "";
+      $("#module-search").value = "";
+    }
+    renderInspector();
+    updateExplorerVisuals();
+    if (opts.focusNode) {
+      const b = archNodeEls.get(id);
+      if (b) b.focus();
+    }
+    if (!opts.silent) announce(`已选中模块：${MODULE_MAP[id].title}。`);
+  }
+
+  async function copyText(text, btn) {
+    let ok = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); ok = true; }
+    } catch (_) { ok = false; }
+    if (!ok) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { ok = document.execCommand("copy"); } catch (_) { ok = false; }
+      ta.remove();
+    }
+    if (btn) {
+      const old = btn.textContent;
+      btn.textContent = ok ? "已复制" : "请手动复制";
+      setTimeout(() => { btn.textContent = old; }, 1300);
+    }
+    announce(ok ? `路径已复制：${text}` : `自动复制受限，请手动复制：${text}`);
+  }
+
+  function renderModeInfo() {
+    const info = MODE_INFO[state.mode];
+    $$(".mode-btn-shared").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === state.mode ? "true" : "false"));
+    $("#mode-title").textContent = info.title;
+    $("#mode-badge").textContent = info.badge;
+    $("#mode-badge").className = `badge ${info.badgeCls}`;
+    $("#mode-desc").textContent = info.desc;
+    $("#mode-facts").innerHTML = info.facts.map((f) => `<li>${esc(f)}</li>`).join("");
+    $("#task-audio-card").classList.toggle("is-off", !["doa", "cls"].includes(state.mode));
+    $("#task-stream-card").classList.toggle("is-off", state.mode !== "stream");
+    $("#task-led-card").classList.toggle("is-off", state.mode !== "doa");
+    $("#task-log-card").classList.toggle("is-off", state.mode !== "doa");
+    $("#task-inf-card").classList.toggle("is-off", state.mode !== "cls");
+    $("#task-http-card").classList.toggle("is-off", !["doa", "cls", "test"].includes(state.mode));
+  }
+
+  const RUN_FORMS = [
+    { cat: "main", catLabel: "主模式", title: "声源定位（默认）", trigger: "APP_MODE=1", rate: "48 kHz，1024 点帧（21.33 ms）", algo: "带通 → 加权 SRP → 事件/近场兜底 → α-β 跟踪 → 显示门控", led: "Core0 50 Hz 连续跟随、呼吸、暗尾灯、保守双源", net: "Wi-Fi STA 可选；HTTP + SSE mode=doa（100 ms）", note: "不跑鸟声推理，镜像实测约 310 KiB。" },
+    { cat: "main", catLabel: "主模式", title: "音色识别", trigger: "APP_MODE=2", rate: "48 kHz → FIR 3:1 抽取至 16 kHz", algo: "选麦 + AGC → 32000 样本窗口 → MFCC → TFLite INT8 → bird_decision", led: "检出目标时全环红亮（brightness=60），否则熄灭", net: "SSE mode=cls，angle=0，推送置信度", note: "非重叠 2 s 窗口，推理期间音频不进下一窗。" },
+    { cat: "diag", catLabel: "诊断", title: "连续 PCM 流采集", trigger: "-D DOA_PCM_STREAM=ON", rate: "48 kHz 4ch 原始 PCM", algo: "无定位/AI；仅读 I2S 并封装 32 B 头 + CRC32", led: "仅初始化清屏，之后熄灭", net: "不启 Wi-Fi；USB Serial/JTAG 二进制流", note: "R 开始 / S 停止，关闭全部日志。" },
+    { cat: "diag", catLabel: "诊断", title: "PCM 十六进制快照", trigger: "-D DOA_PCM_DUMP=ON", rate: "48 kHz 4ch", algo: "正常任务初始化，但每 24 帧 hex 打印一帧后 continue", led: "停在熄灭状态", net: "UART 文本 hex；正常定位暂停", note: "离散快照，不能当连续录音。" },
+    { cat: "diag", catLabel: "生产自检", title: "板级全面自检", trigger: "RUN_EXAMPLE_BOARD_TEST（或旧 ENABLE_BOARD_TEST）", rate: "自检独立配 ES7210 为 16 kHz", algo: "7 步外设流程 + 逐麦 5 s 录音上传", led: "独立 RMT 逐颗点亮 + 全亮 5 s（非 DMA）", net: "Wi-Fi STA + HTTP POST WAV 到 PC:8080/upload", note: "Wi-Fi/ADC/UART 有未测先 PASS 风险。" },
+    { cat: "example", catLabel: "外设例程", title: "I2C 总线扫描", trigger: "RUN_EXAMPLE_I2C_SCAN", rate: "I2C 100 kHz", algo: "复用 I2C0/1 端口扫 3 组引脚（0x08~0x77）", led: "不操作", net: "串口打印地址；结束 5 s 后自动重启", note: "扫完重启是本例程的固定行为。" },
+    { cat: "example", catLabel: "外设例程", title: "ADC 电压读取", trigger: "RUN_EXAMPLE_ADC", rate: "ADC1 每秒采样", algo: "GPIO6 直连 + GPIO5 分压系数 2.77 还原", led: "不操作", net: "printf 电压", note: "优先 eFuse 曲线拟合校准。" },
+    { cat: "example", catLabel: "外设例程", title: "UART 双路互通", trigger: "RUN_EXAMPLE_UART", rate: "115200 8N1", algo: "UART1(12/13) ↔ UART2(47/48) 互发 hello/world", led: "不操作", net: "串口排针", note: "需外部交叉接线 12↔48、13↔47。" },
+    { cat: "example", catLabel: "外设例程", title: "RGB 灯环例程", trigger: "RUN_EXAMPLE_RGB", rate: "60 ms 步进", algo: "彩虹流水 / 白呼吸 / 红追逐", led: "独立控制 GPIO1 16 颗 WS2812", net: "无", note: "验证灯珠顺序与颜色通道。" },
+    { cat: "example", catLabel: "外设例程", title: "ES7210 录音例程", trigger: "RUN_EXAMPLE_ES7210", rate: "48 kHz 4ch TDM", algo: "100 ms 窗口逐通道 RMS/峰值分析", led: "不操作", net: "串口打印电平", note: "只验证四麦录音，不做 DOA。" },
+    { cat: "example", catLabel: "外设例程", title: "USB 串口回显", trigger: "RUN_EXAMPLE_USB", rate: "USB Serial/JTAG", algo: "串口字节回显 + 退出字符重启", led: "不操作", net: "内置 USB GPIO19/20", note: "验证内置 USB 链路。" },
+    { cat: "example", catLabel: "外设例程", title: "蓝牙 BLE GATT 回显", trigger: "RUN_EXAMPLE_BLE", rate: "BLE 5.0 NimBLE", algo: "广播 ES7210-DOA；服务 0x1234、特征 0x1235/0x1236", led: "不操作", net: "BLE GATT 读/写/Notify（64 B 缓冲）", note: "主程序本身不启动 BLE。" }
+  ];
+
+  function renderRunForms() {
+    $$(".run-filter").forEach((b) => b.setAttribute("aria-pressed", b.dataset.runcat === state.runCat ? "true" : "false"));
+    const list = RUN_FORMS.filter((r) => state.runCat === "all" || r.cat === state.runCat);
+    $("#run-card-grid").innerHTML = list.map((r) => `<article class="run-card">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:8px"><h3 style="margin:0;font-size:15px">${esc(r.title)}</h3><span class="badge">${esc(r.catLabel)}</span></div>
+      <code style="font-size:11px">${esc(r.trigger)}</code>
+      <dl><dt>采样/速率</dt><dd>${esc(r.rate)}</dd><dt>处理链</dt><dd>${esc(r.algo)}</dd><dt>灯环</dt><dd>${esc(r.led)}</dd><dt>网络/输出</dt><dd>${esc(r.net)}</dd></dl>
+      <p style="font-size:12px;color:var(--amber);margin:10px 0 0">${esc(r.note)}</p>
+    </article>`).join("");
+  }
+
+  const FAULTS = [
+    {
+      id: "overflow", title: "I2S DMA 队列溢出", scale: "100 ms 刻度", bar: [[0, 21.33, "正常帧 21.33ms", "var(--cyan)"], [21.33, 96, "DMA 96ms 余量", "var(--green)"], [96, 130, "超限丢帧风险", "var(--rose)"]],
+      headline: "s_rx_overflows 变化 → 丢当前帧 + 清滤波/SRP 历史",
+      body: "中断回调只递增计数。audio_task 发现溢出计数变化后，调用 gcc_phat_reset_history()、清空四路 s_gcc_filter，然后 continue 跳过本帧。这样能避免把两段不相邻的音频拼成假时延，但丢帧期间方向与灯效不会更新。",
+      advice: "观察日志 ovf 增量。若 ovf 持续增长，先用独立 SSE 任务、减少 Core0/Core1 争抢或排查高优先级中断，而不是放宽角度门限。"
+    },
+    {
+      id: "sse-slow", title: "Wi-Fi 慢客户端 / SSE 阻塞", scale: "250 ms 刻度", bar: [[0, 4.5, "正常 DOA 处理（示意）", "var(--cyan)"], [4.5, 21.33, "帧周期内", "var(--green)"], [21.33, 96, "DMA 余量吸收", "var(--amber)"], [96, 160, "阻塞 send 拖住音频", "var(--rose)"]],
+      headline: "audio_task 直接调 sse_send_all(flags=0)，网络卡顿 = 音频任务卡顿",
+      body: "虽然 21.33 ms 帧处理本身只占几毫秒（串口日志 us 字段可实测），但每 100 ms 一次的 wifi_server_push_data 在 Core1 audio_task 内同步执行阻塞 socket 发送。一旦慢客户端让发送挂起，96 ms DMA 余量耗尽后就会触发 I2S 溢出。此外 s_sse_fds 在 HTTP 任务和音频任务间无锁共享。",
+      advice: "建议将 SSE 发送移到 Core0 独立任务（最新值邮箱唤醒），socket 设非阻塞并缩短超时；fd 槽位增删加锁，并加心跳回收静默断连。时间条长度仅作量级示意。"
+    },
+    {
+      id: "scene-stale", title: "音频停止提交场景 >200 ms", scale: "300 ms 刻度", bar: [[0, 200, "沿用最新场景", "var(--cyan)"], [200, 300, "判定 stale → scene.count=0", "var(--amber)"]],
+      headline: "Core0 灯效任务按场景时间戳判旧，自动把灯环淡出",
+      body: "led_indicator.c 每 20 ms 检查 now - input_ms > 200。超过后把本地场景副本 count 置 0，再交给 led_effects_render 平滑释放亮度，不会永远粘亮在某一个方向。",
+      advice: "这是邮箱解耦带来的自愈能力；正常 DOA 下 audio_task 每帧都会重新提交带新时间戳的场景（即使 s_led_lit=false 也会提交空场景），因此这个 200 ms 兜底只在音频循环卡死时触发。"
+    },
+    {
+      id: "log-full", title: "日志队列打满（深 16）", scale: "50 ms 刻度", bar: [[0, 2, "非阻塞投递", "var(--cyan)"], [2, 50, "零等待丢弃多余诊断", "var(--green)"]],
+      headline: "音频任务绝不等待 UART：xQueueSend(..., 0)",
+      body: "doa_log_task 在 Core0 优先级 2 慢慢格式化浮点。若 USB 串口吞吐跟不上突发日志，队列满时 xQueueSend 立即返回失败，audio_task 照常进入下一帧。代价是部分诊断行缺失。",
+      advice: "评估时间连续性时务必使用日志中的 frame_ms 字段，并按 oc/ovf/status 看状态，不要用“相邻日志行差”当固定 341 ms。"
+    },
+    {
+      id: "ei-slow", title: "分类推理耗时拉长", scale: "5000 ms 刻度", bar: [[0, 2000, "2 s 窗口采集", "var(--violet)"], [2000, 2500, "推理 / 无空闲缓冲，音频不进新窗", "var(--rose)"], [2500, 4500, "下一窗口采集", "var(--cyan)"]],
+      headline: "缓冲区所有权保证不覆写，但窗间空隙直接漏采",
+      body: "单缓冲下，inference_task 归还 free_queue 之前，audio_task 拿不到可写槽位，帧内的 48 kHz 样本不会写入下一 EI 窗口。若 MFCC+NN 耗时接近模型窗口（代码注释提到模型窗口到达速度与推理完成速度接近），分类更新节奏受推理速度直接限制。",
+      advice: "如需更高召回率，可增加窗口缓冲到 2（双缓冲乒乓）并评估 Core0 内存余量；窗口重叠也可在双缓冲下通过滑动保存实现，但要重测 AGC 连续性。"
+    }
+  ];
+
+  function renderFaults() {
+    const f = FAULTS.find((x) => x.id === state.faultId) || FAULTS[0];
+    $("#fault-buttons").innerHTML = FAULTS.map((x) => `<button type="button" class="fault-btn" data-fault="${x.id}" aria-pressed="${x.id === f.id ? "true" : "false"}">${esc(x.title)}</button>`).join("");
+    $("#fault-scale-label").textContent = f.scale;
+    const maxVal = Math.max(...f.bar.map((b) => b[1])) * 1.08;
+    $("#fault-timeline").innerHTML = f.bar.map(([s, e, label, color]) => `<div class="timeline-seg" style="left:${(s / maxVal * 100).toFixed(2)}%;width:${((e - s) / maxVal * 100).toFixed(2)}%;background:${color};color:#08111f">${esc(label)}</div>`).join("");
+    $("#fault-detail").innerHTML = `<div class="result-big" style="font-size:1.05rem;color:var(--amber)">${esc(f.headline)}</div><p style="font-size:13.5px;color:var(--muted)">${esc(f.body)}</p><p style="font-size:13px;margin:0"><strong>建议：</strong>${esc(f.advice)}</p>`;
+  }
+
+  const RISKS = [
+    { cat: "high", badge: "高 · 功能预期", badgeCls: "badge-rose", title: "定位与鸟声 AI 默认互斥，而非同跑", evidence: "main/app_mode.h:18 · main/main.c:1262-1339 · CMake/链接验证", body: "默认 DOA 模式不创建推理任务，SSE 恒定 bird=0、noise=1、detected=false；实测最终 bin 中没有模型标签字符串。README、通俗解读和 main.c 头注释容易让读者误以为同时工作。", fix: "明确文档：默认定位、需改 APP_MODE 才能分类。若确实要并发，需在架构上引入双缓冲队列并重新评估 Core0 算力、2 MB 分区与音频实时性。" },
+    { cat: "high", badge: "高 · 实时性", badgeCls: "badge-rose", title: "SSE 阻塞发送在 Core1 音频任务内执行", evidence: "main/main.c:1196,1210 → wifi_server.c:38-49,275-300", body: "慢客户端可把 audio_task 卡在 httpd_socket_send(flags=0)；s_sse_fds 由 HTTP 任务写入、audio_task 读取/清除且无锁。", fix: "独立 SSE 发送任务 + 非阻塞 socket + 短超时 + fd 表锁与心跳清理。音频任务只发布轻量快照。" },
+    { cat: "high", badge: "高 · 产线验收", badgeCls: "badge-rose", title: "自检“未测先 PASS”与多任务计数失真", evidence: "board_test.c:71-80, 264, 482, 482-484, 880-919", body: "wifi_server_init() 无返回值，离线也报 Wi-Fi PASS；ADC/UART 启动后台任务即 PASS；UART 数据不通只打警告不计 FAIL；IO 只翻转不回读；最终汇总在后台任务出结果前打印，s_pass/s_fail 跨任务无锁。", fix: "给 wifi_server_init 返回 esp_err_t/bool；自检改同步测量与回环断言后统一由单任务汇总；去掉 IO 测试对 GPIO1 的占用或断开灯环。" },
+    { cat: "high", badge: "高 · 模型与许可", badgeCls: "badge-amber", title: "Syntiant 零向量垫片与模型许可声明", evidence: "components/edge_impulse/ei_syntiant_fallback.cpp · model_metadata.h:12-16", body: "垫片在缺少 Syntiant 特征函数时返回全零矩阵，若未来换模型触发该接口，模型会在全零特征上“正常推理”出无意义结果。当前 deploy v14 用 MFCC，不走该垫片。模型头文件声明需有效付费 Edge Impulse 订阅。", fix: "把垫片改为显式返回错误或链接期报错，换模型时检查 DSP 块函数指针；商用与分发前核对 Edge Impulse 授权。" },
+    { cat: "medium", badge: "中 · 界面误导", badgeCls: "badge-amber", title: "设备网页静态参数与检测计数过期", evidence: "web_page.html:77, 111-124, 203-207 · bird_decision.c:5-10", body: "页面写 r=25 mm、间距 50 mm、阈值 0.60；实际阵列 r=40 mm、对径 80 mm，分类门限由 bird_decision 状态机决定。dCnt 按 SSE 帧（10 Hz）累加，DOA 模式分类卡恒显噪音。", fix: "将规格与模式状态由服务端注入或在 mode=doa 时隐藏分类卡片；检测次数改为状态沿触发计数，文案写明“检出帧数/次数”。" },
+    { cat: "medium", badge: "中 · 分类召回", badgeCls: "badge-amber", title: "非重叠窗口空隙与标签覆盖范围窄", evidence: "main.c:1055-1105 · model_variables.h:49 · ei_inference.cpp:82-93", body: "推理期间没有空闲输入缓冲，间隙内短促鸟叫可能漏采；模型只覆盖家麻雀与环颈鹦鹉两个鸟种，其他鸟叫可能被当作 noise。", fix: "改双缓冲/重叠窗口或缩短模型窗口；文案明确支持的鸟种，扩充类别需重新训练导出。" },
+    { cat: "medium", badge: "中 · 平台与耦合", badgeCls: "badge-amber", title: "测试与重放强绑定 MSVC 与字符串切片", evidence: "tests/msvc.py · replay_doa_pipeline.py:34-46, 109-112", body: "8 组 C 测试本身可在 Clang 下通过，但 pytest 包装硬编码 MSVC。重放工具从 main.c 注释锚点切代码拼 DLL，且灯场景入参和实机略有差异。", fix: "把 DOA 单帧处理抽成独立纯 C 函数（输入 PCM/上下文，输出结构体），固件、测试、重放三者共用；pytest 用编译器检测替代写死 cl.exe。" },
+    { cat: "limit", badge: "物理限制", badgeCls: "badge-blue", title: "镜像、近场与双峰分辨物理边界", evidence: "gcc_phat.c:40-49 · main.c:161-165, 558-568", body: "十字阵列中心对称，80 mm 对径在 >2.14 kHz 存在空间混叠与 ±180° 镜像；普通路径采用远场平面波模型，强混响、近场普通说话、夹角 <60° 双源和极弱声仍会出错。", fix: "保留镜像比与多帧确认，不在无空间证据时强行亮灯；亮度只作声强提示，不作测距。" }
+  ];
+
+  function renderRisks() {
+    $$(".risk-filter").forEach((b) => b.setAttribute("aria-pressed", b.dataset.riskcat === state.riskCat ? "true" : "false"));
+    const list = RISKS.filter((r) => state.riskCat === "all" || r.cat === state.riskCat);
+    $("#risk-grid").innerHTML = list.map((r) => `<article class="risk-card">
+      <div class="risk-card-head"><h3>${esc(r.title)}</h3><span class="badge ${r.badgeCls}">${esc(r.badge)}</span></div>
+      <div class="evidence-line">${esc(r.evidence)}</div>
+      <p>${esc(r.body)}</p>
+      <p style="margin:0;color:var(--text)"><strong>改进方向：</strong>${esc(r.fix)}</p>
+    </article>`).join("");
+  }
+
+  function setMode(mode, announceIt = true) {
+    if (!MODE_INFO[mode]) return;
+    state.mode = mode;
+    renderModeInfo();
+    updateExplorerVisuals();
+    renderInspector();
+    if (MODE_INFO[mode].scenarioSet.length) {
+      state.simScenario = MODE_INFO[mode].scenarioSet[0];
+      resetSim(false);
+      renderScenarioTabs();
+    }
+    if (announceIt) announce(`已切换到${MODE_INFO[mode].title}视图。`);
+  }
+
+  /* ---- 与 C 规则对应的纯 JS 门控/状态机（用于实验与演示，不含真实 FFT） ---- */
+  const wrapDeg = (d) => { while (d > 180) d -= 360; while (d <= -180) d += 360; return d; };
+  const vecAngle = (x, y) => norm360(Math.atan2(y, x) * 180 / Math.PI);
+
+  function jsNeedsInstant(sourceActive, frameRms, prevRms, tr, prevTr, floor) {
+    if (!sourceActive) return true;
+    return frameRms >= Math.max(prevRms * 2.5, floor * 4) || tr >= Math.max(prevTr * 3, floor * 8);
+  }
+  function jsStrongSnap(rms, tr, ratio, score) {
+    return tr >= 0.03 && rms >= 0.01 && ratio >= 2.25 && score >= 0.025;
+  }
+  function jsFastPath(rms, tr, ratio, score, conf) {
+    return (jsStrongSnap(rms, tr, ratio, score) && conf >= 0.16) ||
+      (rms >= 0.0015 && tr >= 0.0045 && ratio >= 1.6 && score >= 0.025 && conf >= 0.16);
+  }
+  function jsWeakEvidence(valid, brms, floor, score, zeroDelay, conf, mirror) {
+    return valid && floor > 0 && brms >= Math.max(0.0003, floor * 1.3) && score >= 0.01 && conf >= 0.16 && mirror < 0.6 && score > zeroDelay + 0.0005;
+  }
+  function jsCanLockSingle(hasDir, brms, floor) {
+    return brms > 0 && floor > 0 && brms >= floor * (hasDir ? 1.8 : 3.0);
+  }
+
+  function jsUpdateSourceActive(S, brmsRaw, tr, srpValid, srpConf) {
+    if (brmsRaw < S.floor) S.floor += 0.06 * (brmsRaw - S.floor);
+    else if (!S.sourceActive) S.floor += 0.0008 * (brmsRaw - S.floor);
+    S.floor = Math.max(0.00015, S.floor);
+    S.rmsSmooth = S.rmsValid ? 0.11 * brmsRaw + 0.89 * S.rmsSmooth : brmsRaw;
+    S.rmsValid = true;
+    const strongGate = Math.max(0.0006, S.floor * 2.4);
+    const weakGate = Math.max(0.0003, S.floor * 1.8);
+    const offGate = Math.max(0.00025, S.floor * 1.35);
+    const trGate = Math.max(0.008, S.floor * 3.5);
+    const strong = S.rmsSmooth >= strongGate || tr >= trGate;
+    const weak = (S.rmsSmooth >= weakGate && srpValid && srpConf >= 0.05) || (brmsRaw >= weakGate && srpValid && srpConf >= 0.16);
+    if (strong || weak) { S.sourceActive = true; S.srcHold = 6; }
+    else if (S.srcHold > 0) S.srcHold--;
+    else if (S.rmsSmooth <= offGate) S.sourceActive = false;
+    return S.sourceActive;
+  }
+
+  function accumulatePending(T, angle, opp, high, required) {
+    const rad = angle * Math.PI / 180, x = Math.cos(rad), y = Math.sin(rad);
+    if (T.pendingCount > 0) {
+      const pa = vecAngle(T.pendingX, T.pendingY);
+      if (T.pendingOpp !== opp || T.pendingHigh !== high || distDeg(angle, pa) > 20) T.pendingCount = 0;
+    }
+    if (T.pendingCount === 0) {
+      T.pendingX = x; T.pendingY = y; T.pendingCount = 1;
+      T.pendingOpp = opp; T.pendingHigh = high;
+    } else { T.pendingX += x; T.pendingY += y; T.pendingCount++; }
+    T.pendingMisses = 0;
+    return T.pendingCount >= required;
+  }
+
+  function alphaBetaTrack(T, angle, alpha) {
+    const measured = norm360(angle);
+    const predDeg = T.held + T.rate * 180 / Math.PI;
+    const resDeg = wrapDeg(measured - predDeg);
+    const beta = alpha * alpha / (2 - alpha);
+    T.rate += beta * resDeg * Math.PI / 180;
+    T.held = norm360(predDeg + alpha * resDeg);
+    T.x = Math.cos(T.held * Math.PI / 180); T.y = Math.sin(T.held * Math.PI / 180);
+  }
+
+  function requiredJumpFrames(movement, conf) {
+    if (movement > 120) return conf >= 0.18 ? 5 : 0;
+    if (movement > 90) return conf >= 0.35 ? 3 : 5;
+    if (movement > 60) return conf >= 0.25 ? 3 : 4;
+    return conf >= 0.25 ? 2 : 3;
+  }
+
+  function jsTrackerUpdate(T, angle, conf, valid, transient) {
+    if (transient) {
+      if (T.guard > 0) { T.guard--; return { updated: false, angle: T.held, reason: `瞬态保护期（剩 ${T.guard + 1} 帧）内保持原方向` }; }
+      if (!valid || !Number.isFinite(angle) || !Number.isFinite(conf) || conf < T.minConf) return { updated: false, angle: T.held, reason: "候选无效或置信低于 min_conf(0.025)，保持原方向" };
+      let normalized = norm360(angle);
+      if (!T.init && conf < 0.16) return { updated: false, angle: T.held, reason: "冷启动瞬态锁定要求 conf ≥ 0.16，本次被拒绝" };
+      if (T.init) {
+        const mv = distDeg(normalized, T.held);
+        if (mv > 120 && conf < 0.60) return { updated: false, angle: T.held, reason: `已锁定方向时的瞬态对侧跳变（>${120}°）要求 conf ≥ 0.60，实际 ${conf.toFixed(2)}` };
+        if (mv > 60) {
+          const req = mv > 120 ? 5 : 2;
+          if (!accumulatePending(T, normalized, mv > 120, false, req)) return { updated: false, angle: T.held, reason: `活动声源中的瞬态大跳变需累计 ${req} 个相近观测（当前 ${T.pendingCount} 个）` };
+          normalized = vecAngle(T.pendingX, T.pendingY);
+        }
+      }
+      T.x = Math.cos(normalized * Math.PI / 180); T.y = Math.sin(normalized * Math.PI / 180);
+      T.held = normalized; T.rate = 0; T.pendingCount = 0; T.pendingMisses = 0;
+      T.guard = 6; T.pendingHigh = false; T.pendingOpp = false; T.init = true;
+      return { updated: true, angle: T.held, reason: "瞬态路径通过门控：绕过常规 EMA 直接锁定方向，并开启 6 帧反射保护" };
+    }
+
+    const guardActive = T.guard > 0;
+    if (guardActive) T.guard--;
+    if (!valid || !Number.isFinite(angle) || !Number.isFinite(conf) || conf < T.minConf) {
+      if (T.pendingCount > 0) {
+        if (T.pendingHigh || T.pendingOpp || ++T.pendingMisses > 3) {
+          T.pendingCount = 0; T.pendingMisses = 0; T.pendingHigh = false; T.pendingOpp = false;
+        }
+      }
+      return { updated: false, angle: T.held, reason: "本帧定位无效，保持原方向（高置信或对侧候选遇无效帧即清空累计）" };
+    }
+    let x = Math.cos(angle * Math.PI / 180), y = Math.sin(angle * Math.PI / 180);
+    let reason = "常规路径更新方向";
+    if (!T.init) {
+      if (!accumulatePending(T, angle, false, false, T.acqFrames)) return { updated: false, angle: T.held, reason: `冷启动获取：需 ${T.acqFrames} 次相近观测，当前累计 ${T.pendingCount}` };
+      T.x = T.pendingX; T.y = T.pendingY; T.rate = 0; T.pendingCount = 0; T.pendingHigh = false; T.init = true;
+      reason = `冷启动累计达到 ${T.acqFrames} 帧，完成首次方向锁定`;
+    } else {
+      const mv = distDeg(angle, T.held);
+      if (guardActive && mv > 60) {
+        T.pendingCount = 0; T.pendingMisses = 0; T.pendingHigh = false; T.pendingOpp = false;
+        return { updated: false, angle: T.held, reason: `瞬态保护期内出现 >60°（${mv.toFixed(1)}°）移动，判定为余波反射并拒绝` };
+      }
+      let directJump = false;
+      if (mv > 60) {
+        const opp = mv > 120;
+        const required = !opp && conf >= 0.35 ? 2 : requiredJumpFrames(mv, conf);
+        if (required === 0) {
+          T.pendingCount = 0; T.pendingMisses = 0;
+          return { updated: false, angle: T.held, reason: `跳变 ${mv.toFixed(1)}° 置信 ${conf.toFixed(2)} 低于对侧下限，直接拒绝` };
+        }
+        const highJump = !opp && conf >= 0.35;
+        if (!accumulatePending(T, angle, opp, highJump, required)) return { updated: false, angle: T.held, reason: `${opp ? "对侧" : "大角度"}跳变候选确认中：${T.pendingCount}/${required}（散布 ≤20°）` };
+        x = T.pendingX / T.pendingCount; y = T.pendingY / T.pendingCount;
+        T.pendingCount = 0; T.pendingMisses = 0; T.pendingHigh = false; T.pendingOpp = false;
+        T.x = x; T.y = y; T.rate = 0; directJump = true;
+        reason = `跳变确认通过（${required} 帧）：直接跳到新方向并重置角速度，避免“跑马灯”式绕行`;
+      }
+      if (mv > 60) T.rate = 0;
+      if (!directJump) {
+        const alpha = mv <= 15 ? 0.15 : (mv <= 30 ? 0.28 : (conf >= 0.25 ? 0.45 : 0.35));
+        alphaBetaTrack(T, angle, alpha);
+        reason = `小幅/中速移动（${mv.toFixed(1)}°）→ α-β 平滑（α=${alpha}，β=${(alpha * alpha / (2 - alpha)).toFixed(3)}）`;
+      }
+    }
+    T.held = norm360(Math.atan2(T.y, T.x) * 180 / Math.PI);
+    return { updated: true, angle: T.held, reason };
+  }
+
+  function jsGateUpdate(S, trackerUpdated, sourceActive, locValid, energy, angle) {
+    if (trackerUpdated && sourceActive && locValid && Number.isFinite(angle)) {
+      const force = !S.displayActive || S.heldPixel < 0;
+      let pixel;
+      if (!force && distDeg(angle, LED_ANGLES[S.heldPixel] ?? 0) < 14) pixel = S.heldPixel;
+      else pixel = nearestLed(angle);
+      S.staleWeak = 0;
+      if (force || pixel === S.heldPixel) {
+        S.heldPixel = pixel; S.candidatePixel = -1; S.candidateCount = 0;
+        S.displayAngle = force ? angle : (distDeg(angle, S.displayAngle) >= 5 ? angle : S.displayAngle);
+        S.displayActive = true;
+        return true;
+      }
+      if (pixel !== S.candidatePixel) { S.candidatePixel = pixel; S.candidateCount = 1; }
+      else if (S.candidateCount < 2) S.candidateCount++;
+      if (S.candidateCount >= 2) { S.heldPixel = pixel; S.candidatePixel = -1; S.candidateCount = 0; S.displayAngle = angle; }
+      return S.displayActive;
+    }
+    if (!sourceActive) { S.staleWeak = 0; S.candidatePixel = -1; S.candidateCount = 0; S.displayActive = false; return false; }
+    S.candidatePixel = -1; S.candidateCount = 0;
+    if (!locValid && (!Number.isFinite(energy) || energy < 0.0015)) {
+      if (++S.staleWeak >= 15) { S.displayActive = false; S.candidatePixel = -1; S.candidateCount = 0; }
+    } else S.staleWeak = 0;
+    return S.displayActive;
+  }
+
+  function levelFromRms(sig, noise) {
+    if (!Number.isFinite(sig) || !Number.isFinite(noise) || sig <= 0 || noise < 0) return 0;
+    const p = sig * sig - noise * noise;
+    if (p <= 1e-12) return 0;
+    const db = 10 * Math.log10(p);
+    return clamp((db - (-60)) / (-25 - (-60)), 0, 1);
+  }
+
+  function jsSceneUpdate(S, inData, pairUsable, primaryVisible, primaryAngle, bandRms, floor) {
+    const D = S.dual;
+    const out = { count: 0, sources: [] };
+    let pair = pairUsable && inData.displayPeakCount === 2;
+    const angles = [0, 0], levels = [0, 0];
+    if (pair) {
+      for (let i = 0; i < 2; i++) {
+        const p = inData.displayPeaks[i];
+        if (p.directionalRms <= floor) { pair = false; break; }
+        angles[i] = calibrate(p.angle);
+        levels[i] = levelFromRms(p.directionalRms, floor);
+      }
+      if (distDeg(angles[0], angles[1]) < 60) pair = false;
+    }
+    if (pair) {
+      if (D.candidate && distDeg(angles[0], D.angles[1]) + distDeg(angles[1], D.angles[0]) < distDeg(angles[0], D.angles[0]) + distDeg(angles[1], D.angles[1])) {
+        [angles[0], angles[1]] = [angles[1], angles[0]];
+        [levels[0], levels[1]] = [levels[1], levels[0]];
+      }
+      const matches = D.candidate && (S.ms - D.lastPairMs) <= 120 && distDeg(angles[0], D.angles[0]) <= 18 && distDeg(angles[1], D.angles[1]) <= 18;
+      if (!matches) { D.candidateSinceMs = S.ms; D.candidateFrames = 0; D.confirmed = false; }
+      D.angles = angles.slice(); D.levels = levels.slice(); D.candidate = true; D.lastPairMs = S.ms;
+      if (D.candidateFrames < 12) D.candidateFrames++;
+      if (D.candidateFrames >= 12 && (S.ms - D.candidateSinceMs) >= 500) D.confirmed = true;
+    } else if (!D.confirmed || !pairUsable || (S.ms - D.lastPairMs) > 120) {
+      D.candidate = false; D.confirmed = false; D.candidateFrames = 0;
+    }
+    if (D.confirmed) {
+      out.count = 2;
+      out.sources = [{ angle: D.angles[0], level: D.levels[0] }, { angle: D.angles[1], level: D.levels[1] }];
+    } else if (primaryVisible && Number.isFinite(primaryAngle)) {
+      out.count = 1; out.sources = [{ angle: primaryAngle, level: levelFromRms(bandRms, floor) }];
+    }
+    return out;
+  }
+
+  function jsBirdDecisionUpdate(B, rawBird, rawNoise, smBird, smNoise) {
+    let reason = "";
+    if (!B.detected) {
+      const birdLike = rawBird >= 0.85 && smBird >= 0.58 && (rawBird - rawNoise) >= 0.16 && (smBird - smNoise) >= 0;
+      B.birdCount = birdLike ? B.birdCount + 1 : 0;
+      if (B.birdCount >= 2) { B.detected = true; B.birdCount = 0; reason = "连续 2 个窗口满足鸟声四重门限 → 进入检出态"; }
+      else reason = birdLike ? `鸟声条件满足（1/2 窗），再确认 1 窗才进入` : "未同时满足原始≥.85 / 平滑≥.58 / 差值门限 → bird_count 清零";
+    } else {
+      if (rawNoise >= 0.85 || rawBird <= 0.35) {
+        B.detected = false; B.noiseCount = 0; B.birdCount = 0;
+        reason = `触发立即退出：raw_noise≥0.85 或 raw_bird≤0.35（本窗 ${rawBird.toFixed(2)}/${rawNoise.toFixed(2)}）`;
+      } else {
+        const noiseLike = rawNoise >= 0.70 || smNoise >= 0.62 || smBird <= 0.38;
+        B.noiseCount = noiseLike ? B.noiseCount + 1 : 0;
+        if (B.noiseCount >= 2) { B.detected = false; B.noiseCount = 0; reason = "普通噪声条件连续 2 个窗口成立 → 退出鸟声态"; }
+        else reason = noiseLike ? "噪声条件满足 1 次，继续观察下一窗" : "未满足退出条件，保持检出态";
+      }
+    }
+    return reason;
+  }
+
+  const STAGES_DOA = ["TDM 采集", "带通 / 噪声底", "SRP 空间图", "事件 / 近场", "主跟踪器", "显示门控", "场景 / 灯效", "SSE / 日志"];
+  const STAGES_CLS = ["TDM 采集", "选麦 / FIR / AGC", "窗口队列", "静音门控", "MFCC / TFLite", "置信 EMA", "进出状态机", "灯环 / SSE"];
+
+  const SIM_SCENARIOS = {
+    move: { mode: "doa", label: "持续移动声源", desc: "声源从 15° 平滑移动到 165°，观察 5 帧冷启动、SRP 积分角与显示门控的 14° 灯位回差。" },
+    snap: { mode: "doa", label: "突发拍手（快速路径）", desc: "静背景后插入一帧强瞬态与 4 帧反射余波，观察单帧瞬态锁定、6 帧保护和对反射的抑制。" },
+    mirror: { mode: "doa", label: "对侧镜像伪影 vs 真切换", desc: "先锁定 40°，再注入间歇对侧伪影（2 好 1 坏，始终凑不满 5 次），最后给持续 220° 真声源验证 5 帧切换。" },
+    nearfield: { mode: "doa", label: "近场削顶拍手", desc: "近距离拍手使总削顶数 >512 且 SRP 分数不足，系统切换到 onset 球面波拟合并给置信 0.65。" },
+    dual: { mode: "doa", label: "双声源持续确认", desc: "两个固定空间峰持续出现，观察为什么前约 500 ms 只画主方向，而确认后变成双主灯。" },
+    bird: { mode: "cls", label: "清晰鸟鸣连续窗口", desc: "模拟两个连续高置信鸟鸣推理窗口，观察 EMA=0.55 与 2 窗确认后全环红亮。" },
+    falsepos: { mode: "cls", label: "交替类鸟孤窗拦截", desc: "高置信鸟鸣窗与低置信窗交替出现，bird_count 每次都被清零，验证抗误报状态机。" },
+    silence: { mode: "cls", label: "检出后静音门控退出", desc: "先检出鸟声，再进入窗口 RMS<0.0015 的静音门控：跳过模型但喂入 bird=0/noise=1，立即退出检出。" }
+  };
+
+  const DOA_SRC_CH_ANGLES = [270, 180, 0, 90];
+  function makeMicRms(boardAngle, baseRms) {
+    const vals = DOA_SRC_CH_ANGLES.map((micA) => {
+      const align = (Math.cos((boardAngle - micA) * Math.PI / 180) + 1) / 2;
+      return baseRms * (0.55 + 0.55 * align);
+    });
+    return vals;
+  }
+
+  function doaScenarioFrame(id, t) {
+    const base = {
+      rms: 0.00025, brms: 0.00025, tr: 0.00022, ratio: 1.0, srpValid: false, score: 0.002, second: 0.001,
+      zeroDelay: 0.001, conf: 0.05, mirror: 0.8, instAngleSrp: 0, instScore: 0, instConf: 0, instMirror: 1,
+      srpAngleSrp: 0, clipCount: 0, nfFit: false, nfAngle: 0, nfResidual: 0,
+      displayPeakCount: 0, displayPeaks: [], instAngleOverride: null,
+      trueBoardAngle: 40, title: "", note: ""
+    };
+    if (id === "move") {
+      if (t < 3) return { ...base, title: "背景静音期", note: "带内 RMS 低于开启门限，SRP 学习背景噪声谱；tracker 未初始化。" };
+      const k = t - 3;
+      const boardA = 90 + 75 * Math.sin(k * 0.035);
+      const brms = 0.011 + 0.0015 * Math.sin(k * 0.12);
+      return { ...base, trueBoardAngle: boardA, rms: brms * 1.15, brms, tr: brms * 1.2, ratio: 1.2, srpValid: true, score: 0.095, second: 0.055, zeroDelay: 0.015, conf: 0.42, mirror: 0.08, srpAngleSrp: norm360(180 - boardA), instScore: 0.08, instConf: 0.36, instMirror: 0.12, title: "持续相干声源慢速移动", note: "声源持续激活超过 70 帧后，SRP 空间图 EMA 从 0.33 放慢到 0.15，更抗房间反射。" };
+    }
+    if (id === "snap") {
+      const local = t % 42;
+      const idx = Math.floor(t / 42) % 4;
+      const boardTargets = [35, 145, 265, 320];
+      const target = boardTargets[idx];
+      if (local < 9 || local > 15) return { ...base, trueBoardAngle: target, title: "安静间隔", note: "无足够声能或瞬态证据，保持上一次方向（灯效按 45 帧保持与后续淡出过渡）。" };
+      if (local === 9) {
+        const srpA = norm360(180 - target);
+        return { ...base, trueBoardAngle: target, rms: 0.012, brms: 0.026, tr: 0.042, ratio: 0.042 / 0.012, srpValid: true, score: 0.09, second: 0.045, zeroDelay: 0.01, conf: 0.50, mirror: 0.12, srpAngleSrp: srpA, instScore: 0.095, instConf: 0.52, instMirror: 0.10, title: `第 ${idx + 1} 次突发响指/拍手`, note: "一帧满足峰均比、空间分数与 instant_conf≥0.16，且对侧镜像比 <0.60 → 走快速路径使用当前帧瞬态角。" };
+      }
+      const reflTarget = norm360(target + 75);
+      return { ...base, trueBoardAngle: reflTarget, rms: 0.0022, brms: 0.0024, tr: 0.0038, ratio: 1.6, srpValid: true, score: 0.035, second: 0.027, zeroDelay: 0.01, conf: 0.23, mirror: 0.3, srpAngleSrp: norm360(180 - reflTarget), instScore: 0.04, instConf: 0.25, instMirror: 0.3, title: "拍手后房间强反射余波", note: "余波可能把瞬时估计拉向别处，但瞬态后的 6 帧保护期会拦截 >60° 的普通跳变。" };
+    }
+    if (id === "mirror") {
+      if (t < 6) {
+        return { ...base, trueBoardAngle: 40, rms: 0.009, brms: 0.01, tr: 0.01, ratio: 1.1, srpValid: true, score: 0.09, second: 0.04, zeroDelay: 0.01, conf: 0.42, mirror: 0.1, srpAngleSrp: 140, instScore: 0.07, instConf: 0.4, instMirror: 0.12, title: "先在 40° 建立稳定方向", note: "冷启动普通路径需连续 5 次相近观测才完成首次锁定。" };
+      }
+      if (t < 22) {
+        const odd = t % 3 !== 0;
+        if (!odd) return { ...base, trueBoardAngle: 220, title: "对侧伪影消失的空帧（关键）", note: "对侧大跳变候选带有 opposite_jump 标记，遇到一次无效观测就会立即清空累计，镜像伪影无法凑满 5 帧。" };
+        return { ...base, trueBoardAngle: 220, rms: 0.007, brms: 0.008, tr: 0.0075, ratio: 1.1, srpValid: true, score: 0.055, second: 0.043, zeroDelay: 0.008, conf: 0.22, mirror: 0.72, srpAngleSrp: norm360(180 - 220), instScore: 0.04, instConf: 0.25, instMirror: 0.72, title: "间歇对侧镜像伪影（220°）", note: "conf=0.22 虽高于对侧下限 0.18，但镜像常是短促的；连续稳定 5 帧才能切换的机制正在拦截它。" };
+      }
+      return { ...base, trueBoardAngle: 220, rms: 0.011, brms: 0.012, tr: 0.012, ratio: 1.05, srpValid: true, score: 0.09, second: 0.045, zeroDelay: 0.012, conf: 0.28, mirror: 0.18, srpAngleSrp: norm360(180 - 220), instScore: 0.07, instConf: 0.3, instMirror: 0.2, title: "真实持续声源移动到对侧 220°", note: "真实声源持续稳定出现，连续有效观测不再被打断，攒满 5 帧后直接跳变到 220°。" };
+    }
+    if (id === "nearfield") {
+      const local = t % 30;
+      if (local < 8 || local > 12) return { ...base, trueBoardAngle: 20, title: "削顶事件间歇期", note: "近场削顶只在强瞬态 + 大量削顶 + SRP 不可信时触发。" };
+      const boardTargets = [0, 115, 250];
+      const target = boardTargets[Math.floor(t / 30) % 3];
+      const srpA = norm360(180 - target);
+      return { ...base, trueBoardAngle: target, rms: 0.035, brms: 0.03, tr: 0.06, ratio: 1.7, srpValid: false, score: 0.004, second: 0.0035, zeroDelay: 0.01, conf: 0.12, mirror: 0.4, srpAngleSrp: srpA, instScore: 0.004, instConf: 0.12, instMirror: 0.4, clipCount: 860, nfFit: true, nfAngle: srpA, nfResidual: 1.35, title: `近场拍手削顶（目标板面角 ${target}°）`, note: "总削顶 860 > 512 且 SRP score=.004<.006，SRP 判不可用；onset 球面拟合残差 1.35≤2.5 采样点，给出方向并赋置信 0.65。" };
+    }
+    if (id === "dual") {
+      const b1 = 35, b2 = 155;
+      return { ...base, trueBoardAngle: b1, rms: 0.016, brms: 0.014, tr: 0.014, ratio: 1.05, srpValid: true, score: 0.10, second: 0.082, zeroDelay: 0.02, conf: 0.18, mirror: 0.12, srpAngleSrp: norm360(180 - b1), instScore: 0.08, instConf: 0.2, instMirror: 0.1, displayPeakCount: 2, displayPeaks: [{ angle: norm360(180 - b1), directionalRms: 0.012 }, { angle: norm360(180 - b2), directionalRms: 0.010 }], title: "两个空间峰（35° 与 155°）同时存在", note: "主跟踪器仍只跟踪主方向；灯效场景独立累计双峰匹配帧数与持续时间，防短暂反射直接画成双源。" };
+    }
+    return base;
+  }
+
+  function createSimState() {
+    return {
+      ms: 0, frames: 0, floor: 0.001, rmsSmooth: 0, rmsValid: false, sourceActive: false, srcHold: 0, idleFrames: 0, sustained: 0,
+      prevRms: 0, prevTr: 0, doaAngle: 0, effectDir: 0,
+      tracker: { x: 0, y: 0, held: 0, rate: 0, pendingX: 0, pendingY: 0, minConf: 0.025, pendingCount: 0, acqFrames: 5, pendingMisses: 0, guard: 0, pendingHigh: false, pendingOpp: false, init: false },
+      disp: { staleWeak: 0, displayActive: false, heldPixel: -1, candidatePixel: -1, candidateCount: 0, displayAngle: 0 },
+      ledHold: 0, ledLit: false,
+      dual: { angles: [0, 0], levels: [0, 0], candidateSinceMs: 0, lastPairMs: 0, candidateFrames: 0, confirmed: false, candidate: false },
+      cls: { valid: false, smBird: 0, smNoise: 1, birdCount: 0, noiseCount: 0, detected: false, windows: 0 },
+      view: null, logs: []
+    };
+  }
+
+  function stepSimFrame(S, id) {
+    S.ms += 1000 / 48000 * 1024;
+    const tickIdx = S.frames++;
+    const f = doaScenarioFrame(id, tickIdx);
+    const rawRmsCh = makeMicRms(f.trueBoardAngle, f.rms);
+    const rms = f.rms, brms = f.brms, tr = f.tr, ratio = f.ratio;
+
+    const analyzeInstant = jsNeedsInstant(S.sourceActive, rms, S.prevRms, tr, S.prevTr, S.floor);
+    S.prevRms = rms; S.prevTr = tr;
+    if (S.sourceActive) S.sustained = Math.min(1000, S.sustained + 1); else S.sustained = 0;
+
+    const chainClipped = f.clipCount > 1024 / 2;
+    const srpUsable = f.srpValid && !chainClipped && f.score >= 0.006;
+    let angleRaw = calibrate(f.srpAngleSrp);
+    let nfTrans = false;
+    if (tr >= 0.010 && chainClipped && !srpUsable && f.nfFit && f.nfResidual <= 2.5) {
+      angleRaw = calibrate(f.nfAngle); nfTrans = true;
+    }
+    const mirrorAmbig = f.instMirror >= 0.60;
+    const trD = !mirrorAmbig && jsCanLockSingle(S.tracker.init, brms, S.floor) &&
+      (jsFastPath(rms, tr, ratio, f.instScore, f.instConf) || nfTrans);
+
+    let sourceActive = jsUpdateSourceActive(S, brms, tr, f.srpValid, f.conf);
+    const weakEv = jsWeakEvidence(f.srpValid, brms, S.floor, f.score, f.zeroDelay, f.conf, f.mirror);
+    if (weakEv) { S.sourceActive = sourceActive = true; S.srcHold = 6; }
+    if (trD) {
+      angleRaw = nfTrans ? calibrate(f.nfAngle) : calibrate(f.instAngleOverride ?? f.srpAngleSrp);
+      S.sourceActive = sourceActive = true; S.srcHold = 6; S.idleFrames = 0;
+    } else if (sourceActive) S.idleFrames = 0;
+    else if (S.idleFrames < 15 && ++S.idleFrames === 15) {
+      S.tracker = { ...S.tracker, x: 0, y: 0, held: S.tracker.held, rate: 0, pendingX: 0, pendingY: 0, pendingCount: 0, pendingMisses: 0, guard: 0, pendingHigh: false, pendingOpp: false, init: false, acqFrames: 5 };
+    }
+
+    let trackerConf = trD ? f.instConf : f.conf;
+    if (nfTrans) trackerConf = 0.65;
+    const trackMinEnergy = Math.max(0.0004, S.floor * 1.6);
+    const srpQualityOk = f.srpValid && !chainClipped && f.mirror < 0.90 && (f.mirror < 0.60 || f.conf >= 0.16) && f.score >= 0.006;
+    const locValid = sourceActive && ((srpQualityOk && (brms >= trackMinEnergy || weakEv) && f.conf >= 0.025) || trD);
+
+    let trRes;
+    if (trD && locValid) trRes = jsTrackerUpdate(S.tracker, angleRaw, trackerConf, true, true);
+    else trRes = jsTrackerUpdate(S.tracker, angleRaw, trackerConf, locValid, false);
+    if (trRes.updated) S.doaAngle = trRes.angle;
+
+    const displayAngleObj = { v: trRes.angle };
+    const oldDisplayAngle = S.disp.displayAngle;
+    if (trRes.updated && trD) {
+      S.disp = { staleWeak: 0, displayActive: false, heldPixel: -1, candidatePixel: -1, candidateCount: 0, displayAngle: 0 };
+    }
+    const displayActive = jsGateUpdate(S.disp, trRes.updated, sourceActive, locValid, Math.max(brms, tr * 0.5), trRes.angle);
+    displayAngleObj.v = S.disp.displayAngle;
+
+    const ledActive = displayActive && S.tracker.init;
+    if (ledActive) { S.ledHold = 0; S.ledLit = true; }
+    else if (S.ledHold < 45) S.ledHold++;
+    else S.ledLit = false;
+    if (trRes.updated && displayActive) S.effectDir = trRes.angle;
+
+    const scenePairUsable = sourceActive && !chainClipped && brms >= Math.max(0.0004, S.floor * 1.8);
+    const scene = jsSceneUpdate(S, f, scenePairUsable, S.ledLit, S.effectDir, brms, S.floor);
+
+    let eventTag = nfTrans ? "nfsnap" : (trD ? (jsStrongSnap(rms, tr, ratio, f.instScore) ? "snap" : "tap") : "steady");
+    const narr = f.title === "安静间隔" ? f.note : `${f.note}【本帧】${trRes.reason}`;
+
+
+    const procUs = Math.round(2600 + (analyzeInstant ? 1650 : 0) + (trD ? 120 : 0));
+    const view = {
+      mode: "doa", angle: displayAngleObj.v, rawAngle: angleRaw, held: trRes.angle, score: f.score, conf: f.conf, mirror: f.mirror,
+      active: sourceActive, locValid, updated: trRes.updated, displayActive, scene, ms: S.ms, rmsCh: rawRmsCh, rms: brms, tr, ratio,
+      floor: S.floor, clip: f.clipCount, procMs: procUs / 1000, analyzeInstant, eventTag,
+      title: f.title, narr, bird: 0, noise: 1, birdDetected: false,
+      extraNote: `显示角=${displayAngleObj.v.toFixed(1)}°（与上次 ${oldDisplayAngle.toFixed(1)}° 对比，死区5°） · act=${sourceActive ? 1 : 0} · 灯保持=${S.ledLit ? "亮" : "熄"}`
+    };
+    pushSimLog(S, `t=${(S.ms / 1000).toFixed(2)}s ${eventTag} held=${trRes.angle.toFixed(1)}° disp=${view.angle.toFixed(1)}° src=${scene.count} | ${trRes.reason}`);
+    S.view = view;
+  }
+
+  function pushSimLog(S, line) {
+    S.logs.unshift(line);
+    if (S.logs.length > 9) S.logs.length = 9;
+  }
+
+  function stepSimCls(S, id) {
+    S.ms += 2000; // 每个仿真步对应一个 2 秒模型窗口（不含额外推理空档）
+    S.cls.windows++;
+    const patterns = {
+      bird: [0.92, 0.93, 0.91, 0.92, 0.93, 0.91],
+      falsepos: [0.94, 0.26, 0.93, 0.22, 0.95, 0.31, 0.92, 0.25],
+      silence: [0.92, 0.94, 0.91, 0, 0, 0.12, 0]
+    };
+    const arr = patterns[id] || patterns.bird;
+    let rb = arr[(S.cls.windows - 1) % arr.length];
+    let rn = clamp(1 - rb, 0.01, 0.99);
+    if (id === "silence" && S.cls.windows === 4) { rb = 0.04; rn = 0.96; }
+    const wRms = id === "silence" && S.cls.windows >= 4 ? 0.0008 : (rb > 0.5 ? 0.012 + rb * 0.01 : 0.006);
+    const silence = wRms < 0.0015;
+    const modelBird = silence ? 0 : rb;
+    const modelNoise = silence ? 1 : rn;
+    const srcRms = wRms * 1.2;
+    const agcTarget = srcRms >= 0.0012 ? 0.045 / srcRms : 1.0;
+    const agcGain = clamp(agcTarget, 0.7, 6.0);
+    const srcCh = rb > 0.4 ? 2 : 0;
+
+    if (!S.cls.valid) { S.cls.smBird = modelBird; S.cls.smNoise = modelNoise; S.cls.valid = true; }
+    else { S.cls.smBird = 0.55 * modelBird + 0.45 * S.cls.smBird; S.cls.smNoise = 0.55 * modelNoise + 0.45 * S.cls.smNoise; }
+    const reason = jsBirdDecisionUpdate(S.cls, modelBird, modelNoise, S.cls.smBird, S.cls.smNoise);
+    const title = silence ? `静音门控窗口 #${S.cls.windows}` : `模型推理窗口 #${S.cls.windows}`;
+    const narr = silence
+      ? `窗口 RMS=${wRms.toFixed(4)} < 0.0015，跳过 TFLite 推理并令 bird=0、noise=1；随后照常进 EMA 与状态机。${reason}`
+      : `${reason}。注：该状态机仅存在于 APP_MODE=CLS；若切到 DOA，本实验器对应代码不会运行。`;
+    S.view = {
+      mode: "cls", angle: 0, srcCh, gain: agcGain, silence, windowRms: wRms, rawBird: modelBird, rawNoise: modelNoise,
+      smBird: S.cls.smBird, smNoise: S.cls.smNoise, detected: S.cls.detected, bird: S.cls.smBird, noise: S.cls.smNoise,
+      rmsCh: [wRms * 0.8, wRms * 0.9, wRms, wRms * 1.1], rms: wRms, tr: wRms, ratio: 1, floor: 0.001, clip: 0, ms: S.ms,
+      title, narr
+    };
+    pushSimLog(S, `窗口#${S.cls.windows} ${silence ? "SILENCE" : "MODEL"} bird=${modelBird.toFixed(2)}→sm ${S.cls.smBird.toFixed(2)} | det=${S.cls.detected ? 1 : 0} | ${reason}`);
+  }
+
+  function buildMicAndRingDom() {
+    const cross = $("#mic-cross");
+    const micPos = [[75, 126], [24, 75], [126, 75], [75, 24]]; // ch0@270° bottom, ch1@180° left, ch2@0° right, ch3@90° top
+    cross.innerHTML = micPos.map(([x, y], i) => `<div class="mic-dot" style="left:${x}px;top:${y}px">M${i}<small>${DOA_SRC_CH_ANGLES[i]}°</small></div>`).join("");
+    $("#mic-bars").innerHTML = [0, 1, 2, 3].map((i) => `<div class="mbar-row"><span>ch${i}</span><div class="mbar-track"><div class="mbar-fill" id="mic-bar-${i}" style="width:5%"></div></div><span id="mic-val-${i}">0</span></div>`).join("");
+
+    const g = $("#sim-ring-dots");
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = $("#sim-ring-svg");
+    [["0°", 100, 14], ["90°", 188, 104], ["180°", 100, 194], ["270°", 12, 104]].forEach(([txt, x, y]) => {
+      const t = document.createElementNS(ns, "text");
+      t.setAttribute("x", x); t.setAttribute("y", y); t.setAttribute("text-anchor", "middle");
+      t.setAttribute("fill", "var(--subtle)"); t.setAttribute("font-size", "9");
+      t.textContent = txt; svg.appendChild(t);
+    });
+    LED_ANGLES.forEach((deg, i) => {
+      const rad = (deg - 90) * Math.PI / 180;
+      const c = document.createElementNS(ns, "circle");
+      c.setAttribute("cx", (100 + 78 * Math.cos(rad)).toFixed(2));
+      c.setAttribute("cy", (100 + 78 * Math.sin(rad)).toFixed(2));
+      c.setAttribute("r", "7.5");
+      c.setAttribute("data-led-index", i);
+      c.setAttribute("fill", "var(--surface-3)");
+      g.appendChild(c);
+    });
+  }
+
+  function levelToRgb(level) {
+    if (level < 0.5) return `rgb(20, ${Math.round(120 + level * 250)}, ${Math.round(255 - level * 60)})`;
+    return `rgb(${Math.round((level - 0.5) * 360)}, ${Math.round(235 - (level - 0.5) * 80)}, 90)`;
+  }
+
+  function renderRingFromView(v) {
+    const circles = $$("#sim-ring-dots circle");
+    circles.forEach((c) => { c.setAttribute("fill", "var(--surface-3)"); c.setAttribute("opacity", "1"); });
+    if (v.mode === "cls") {
+      if (v.detected) circles.forEach((c) => { c.setAttribute("fill", "#ef4444"); c.setAttribute("opacity", "0.95"); });
+      $("#sim-ring-label").textContent = v.detected ? "BIRD" : "CLS";
+      return;
+    }
+    if (v.mode !== "doa") { $("#sim-ring-label").textContent = "OFF"; return; }
+    $("#sim-ring-label").textContent = v.scene.count === 2 ? "2 SRC" : (v.scene.count === 1 ? "DOA" : "OFF");
+    const breath = 0.7 + 0.3 * 0.5 * (1 + Math.cos(2 * Math.PI * ((v.ms % 1800) / 1800)));
+    v.scene.sources.forEach((src, idx) => {
+      const pix = nearestLed(src.angle);
+      const lvl = clamp(src.level, 0, 1);
+      const alpha = clamp((0.28 + lvl * 0.72) * breath, 0.3, 1);
+      circles[pix].setAttribute("fill", levelToRgb(lvl));
+      circles[pix].setAttribute("opacity", alpha.toFixed(2));
+      if (v.scene.count === 1 && idx === 0 && v._moving) {
+        const tailAngle = LED_ANGLES[pix] - v._motionSign * 22.5;
+        const tp = nearestLed(tailAngle);
+        if (tp !== pix) { circles[tp].setAttribute("fill", levelToRgb(lvl)); circles[tp].setAttribute("opacity", "0.22"); }
+      }
+    });
+  }
+
+  function renderSim() {
+    const S = state.simState;
+    if (!S || !S.view) return;
+    const v = S.view;
+    const stages = v.mode === "cls" ? STAGES_CLS : STAGES_DOA;
+    $("#stage-flow").innerHTML = stages.map((s, i) => `<button type="button" class="stage-pill${i === state.simStage ? " is-current" : ""}" data-stage="${i}" aria-pressed="${i === state.simStage ? "true" : "false"}"><b>${String(i + 1).padStart(2, "0")}</b>${esc(s)}</button>`).join("");
+
+    for (let i = 0; i < 4; i++) {
+      const r = v.rmsCh[i] || 0;
+      $(`#mic-bar-${i}`).style.width = `${clamp(r / 0.06 * 100, 2, 100).toFixed(1)}%`;
+      $(`#mic-val-${i}`).textContent = r.toFixed(4);
+    }
+    const isCls = v.mode === "cls";
+    $("#sim-doa-stats").hidden = isCls;
+    $("#sim-cls-stats").hidden = !isCls;
+    $("#sim-rms").textContent = v.rms.toFixed(4);
+    $("#sim-tr").textContent = isCls ? "—" : `${v.tr.toFixed(4)} / ${v.ratio.toFixed(2)}`;
+    $("#sim-floor").textContent = v.floor.toFixed(4);
+    $("#sim-clip").textContent = isCls ? "—" : String(v.clip);
+
+    if (!isCls) {
+      $("#sim-raw").textContent = `${v.rawAngle.toFixed(1)}°`;
+      $("#sim-held").textContent = `${v.held.toFixed(1)}°`;
+      $("#sim-score").textContent = `${v.score.toFixed(3)} / conf ${v.conf.toFixed(2)}`;
+      $("#sim-conf").textContent = `${v.conf.toFixed(2)} / mir ${v.mirror.toFixed(2)}`;
+      $("#sim-active").textContent = v.active ? "是 (1)" : "否 (0)";
+      $("#sim-valid").textContent = `${v.locValid ? "有效" : "拒绝"} / ${v.updated ? "更新" : "保持"}`;
+      $("#sim-proc-label").textContent = `${v.procMs.toFixed(2)} ms / 21.33 ms`;
+      $("#sim-proc-bar").style.width = `${clamp(v.procMs / 21.33 * 100, 3, 100).toFixed(1)}%`;
+      $("#sim-angle-big").textContent = `${v.angle.toFixed(1)}°`;
+      $("#sim-out-note").textContent = `display_angle（网页输出，5° 死区后）；场景源数=${v.scene.count}`;
+      $("#sim-detect-badge").textContent = "detected=false（DOA 不跑 AI）";
+      $("#sim-detect-badge").className = "badge";
+      $("#sim-sse-json").textContent = JSON.stringify({ mode: "doa", angle: Number(v.angle.toFixed(1)), bird: 0, noise: 1, detected: false });
+    } else {
+      $("#sim-eich").textContent = `ch${v.srcCh} / ${v.gain.toFixed(2)}×`;
+      $("#sim-gate").textContent = v.silence ? "触发（跳过模型）" : "未触发（跑模型）";
+      $("#sim-rawcls").textContent = `${v.rawBird.toFixed(2)} / ${v.rawNoise.toFixed(2)}`;
+      $("#sim-smcls").textContent = `${v.smBird.toFixed(3)} / ${v.smNoise.toFixed(3)}`;
+      $("#sim-bird-val").textContent = `${(v.smBird * 100).toFixed(1)}%`;
+      $("#sim-bird-bar").style.width = `${(v.smBird * 100).toFixed(1)}%`;
+      $("#sim-noise-val").textContent = `${(v.smNoise * 100).toFixed(1)}%`;
+      $("#sim-noise-bar").style.width = `${(v.smNoise * 100).toFixed(1)}%`;
+      $("#sim-angle-big").textContent = v.detected ? "鸟声检出" : "未检出";
+      $("#sim-out-note").textContent = "CLS 模式整环红亮；网页隐藏罗盘，angle 恒为 0.0°。";
+      $("#sim-detect-badge").textContent = `detected=${v.detected}`;
+      $("#sim-detect-badge").className = `badge ${v.detected ? "badge-green" : ""}`;
+      $("#sim-sse-json").textContent = JSON.stringify({ mode: "cls", angle: 0, bird: Number(v.bird.toFixed(4)), noise: Number(v.noise.toFixed(4)), detected: v.detected });
+    }
+    $("#sim-src-badge").textContent = isCls ? (v.detected ? "LED=全红" : "LED=全灭") : `sources=${v.scene.count}`;
+    $("#sim-event-title").textContent = `${v.title} · 阶段聚焦：${stages[state.simStage]}`;
+    $("#sim-narration").textContent = v.narr;
+    renderRingFromView(v);
+    $("#sim-log-list").innerHTML = S.logs.map((l) => `<li>${esc(l)}</li>`).join("");
+  }
+
+  function stepSimulation() {
+    const S = state.simState;
+    if (!S) return;
+    if (state.mode === "cls") stepSimCls(S, state.simScenario);
+    else if (state.mode === "doa") {
+      const prevAngle = S.view ? S.view.angle : 0;
+      stepSimFrame(S, state.simScenario);
+      if (S.view) {
+        const d = wrapDeg(S.view.angle - prevAngle);
+        S.view._moving = Math.abs(d) > 0.5 && S.scene_stable !== true;
+        S.view._motionSign = d >= 0 ? 1 : -1;
+      }
+    }
+    state.simStage = (state.simStage + 1) % 8;
+    renderSim();
+  }
+
+  function renderScenarioTabs() {
+    const ids = MODE_INFO[state.mode].scenarioSet;
+    $("#scenario-tabs").innerHTML = ids.length
+      ? ids.map((id) => `<button type="button" class="scenario-btn" data-scenario="${id}" aria-pressed="${id === state.simScenario ? "true" : "false"}">${esc(SIM_SCENARIOS[id].label)}</button>`).join("")
+      : `<span class="badge badge-amber">${state.mode === "stream" ? "PCM 流诊断不运行定位/分类算法（看拓扑图与 PCM 协议说明）" : "例程/自检请查看下方运行形态矩阵"}</span>`;
+  }
+
+  function resetSim(renderTabs = true) {
+    stopSim();
+    state.simStage = 0;
+    state.simMs = 0;
+    state.simState = createSimState();
+    renderScenarioTabs();
+    if (MODE_INFO[state.mode].scenarioSet.length) {
+      // 预推进首帧让画面立即可读，仍保持暂停状态
+      if (state.mode === "cls") stepSimCls(state.simState, state.simScenario);
+      else stepSimFrame(state.simState, state.simScenario);
+      state.simState.logs = [];
+      pushSimLog(state.simState, `场景已就绪：${SIM_SCENARIOS[state.simScenario].desc}`);
+      state.simStage = 0;
+      renderSim();
+    }
+  }
+
+  function stopSim() {
+    state.simRunning = false;
+    if (state.simTimer) clearInterval(state.simTimer);
+    state.simTimer = null;
+    $("#sim-play").textContent = "播放演示";
+    $("#arch-stage").classList.remove("flow-running");
+  }
+
+  function startSim() {
+    if (!MODE_INFO[state.mode].scenarioSet.length) return;
+    if (state.simRunning) { stopSim(); return; }
+    state.simRunning = true;
+    $("#sim-play").textContent = "暂停演示";
+    $("#arch-stage").classList.add("flow-running");
+    const speed = Number($("#sim-speed").value) || 1;
+    state.simTimer = setInterval(() => { if (!document.hidden) stepSimulation(); }, 620 / speed);
+    announce("场景演示已开始播放，点击“暂停演示”可停止。");
+  }
+
+  function renderTrackerLab() {
+    const move = Number($("#lab-move").value);
+    const conf = Number($("#lab-conf").value);
+    const init = $("#lab-init").checked;
+    const guard = $("#lab-guard").checked;
+    const transient = $("#lab-transient").checked;
+    $("#lab-move-out").textContent = `${move}°`;
+    $("#lab-conf-out").textContent = conf.toFixed(2);
+
+    let big = "", tone = "var(--cyan)", detail = "", kv = [];
+    if (conf < 0.025) {
+      big = "拒绝：低于跟踪器 min_conf = 0.025";
+      tone = "var(--rose)";
+      detail = "doa_tracker 的 update / update_transient 在入口检查 confidence < tracker->min_confidence 后原样返回 held_angle，不做任何平滑或跳变。";
+      kv = [["本帧输出", "保持 held_angle"], ["tracker_updated", "false"]];
+    } else if (transient) {
+      if (guard) {
+        big = "瞬态接口：保护期保持原方向";
+        tone = "var(--amber)";
+        detail = "update_transient() 开头若 transient_guard_frames>0，先递减计数并直接返回 false，连候选累计都不会更新。";
+        kv = [["本帧动作", "decrement guard + hold"], ["平滑", "不执行"]];
+      } else if (!init && conf < 0.16) {
+        big = `冷启动瞬态拒绝：conf ${conf.toFixed(2)} < 0.16`;
+        tone = "var(--rose)";
+        detail = "无历史方向可对照时镜像伪影无法靠对称性排除，因此冷启动单帧瞬态锁定要求至少 0.16 的置信。";
+        kv = [["门槛", "0.16"], ["本帧结果", "保持原方向"]];
+      } else if (init && move > 120 && conf < 0.60) {
+        big = `瞬态对侧保护：conf ${conf.toFixed(2)} < 0.60`;
+        tone = "var(--rose)";
+        detail = `当前方向与候选相距 ${move}°（>120°）。活动声源中的瞬态跳到对侧极易来自响指混叠或强反射，故要求置信 ≥0.60。`;
+        kv = [["对侧阈值", ">120°"], ["所需置信", "0.60"]];
+      } else if (init && move > 60) {
+        const req = move > 120 ? 5 : 2;
+        big = `瞬态大跳变累计：需 ${req} 个有效观测`;
+        tone = "var(--amber)";
+        detail = `移动 ${move}° > 60°：${move > 120 ? "对侧 (>120°) 需 5 个" : "非对侧 (>60°) 需 2 个"}相近观测（与候选平均向量夹角 ≤20°）。注意源码此接口遇无效帧只 return false，不清除已累积的 pending_count。`;
+        kv = [["确认样本", `${req} 个`], ["确认后", "直接锁定 + 6 帧保护"]];
+      } else {
+        big = `瞬态单帧直接锁定 → ${norm360(0).toFixed(0)}° 参考系内立即生效`;
+        tone = "var(--cyan)";
+        detail = `候选移动 ${move}° 未超过 60°，且已通过冷启动/对侧检查：更新方向、清零角速度 angular_rate，并设置 transient_guard_frames = 6（约 128 ms 反射保护）。`;
+        kv = [["确认帧数", "1 帧"], ["后续保护", "6 帧（约 128 ms）"]];
+      }
+    } else {
+      if (guard && move > 60) {
+        big = `保护期拦截 >60° 跳变（${move}°）`;
+        tone = "var(--rose)";
+        detail = "普通接口在入口处递减瞬态保护计数；若保护曾激活且移动超过 60°，立即清空 pending 候选并返回 false，防止拍手的房间反射把方向拉走。";
+        kv = [["保护期", "拦截大跳变"], ["pending 候选", "清空"]];
+      } else if (!init) {
+        big = `冷启动首次捕获：需 5 帧相近观测`;
+        tone = "var(--blue)";
+        detail = "doa_tracker_init() 默认 acquisition_frames=2，但 main.c 在初始化后显式改为 5U（main.c:1306）。多帧在向量域求平均，候选间散布容差 20°。";
+        kv = [["主程序获取帧数", "5 帧"], ["候选散布容差", "20°"]];
+      } else if (move <= 60) {
+        const alpha = move <= 15 ? 0.15 : (move <= 30 ? 0.28 : (conf >= 0.25 ? 0.45 : 0.35));
+        const beta = alpha * alpha / (2 - alpha);
+        big = `α-β 平滑跟踪 · α=${alpha.toFixed(2)} · β=${beta.toFixed(3)}`;
+        detail = `移动 ${move}° ≤ 60°，不需要候选确认帧数。用预测角与残差校正角度和角速度：θ_new=θ_pred+α·e，rate_new=rate+β·e。guard 状态此处仅递减计数（移动 ≤60° 不被拦截）。`;
+        kv = [["确认等待", "0 帧（直接平滑）"], ["角速度状态", "保留并按 β 更新"]];
+      } else {
+        const opp = move > 120;
+        const high = !opp && conf >= 0.35;
+        const req = high ? 2 : requiredJumpFrames(move, conf);
+        if (req === 0) {
+          big = `对侧跳变拒绝：conf ${conf.toFixed(2)} < 0.18`;
+          tone = "var(--rose)";
+          detail = `移动 ${move}° > 120° 属于对侧候选，置信低于 0.18 时 required_jump_frames 返回 0，立即清空 pending 并保持原方向。`;
+          kv = [["required_jump_frames", "0（直接拒绝）"], ["对侧置信下限", "0.18"]];
+        } else {
+          big = `${opp ? "对侧（>120°）" : "大角度（>60°）"}跳变：需 ${req} 次确认`;
+          tone = high ? "var(--cyan)" : "var(--amber)";
+          detail = high
+            ? "非对侧且 conf≥0.35 触发高置信快确认（2 帧），且 pending_high_confidence_jump=true：候选中途只要出现 1 帧无效就立刻清空累计。"
+            : (opp
+              ? "对侧跳变一律不走高置信直通（即使 conf 很高也要 5 帧）。pending_opposite_jump=true：中途出现无效帧立即清空累计；候选方向之间允许散布 ≤20°。"
+              : "常规跳变确认：候选间散布 ≤20°；若插入无效帧，最多容忍连续 3 帧，第 4 帧无效才清空（普通候选 MAX_PENDING_MISSES=3）。");
+          kv = [["required frames", `${req} 帧`], ["无效帧策略", (high || opp) ? "1 帧无效即清零" : "容忍 ≤3 帧无效"], ["确认后动作", "直接跳变 + rate=0"]];
+        }
+      }
+    }
+    $("#tracker-lab-result").innerHTML = `<div style="font-size:11px;color:var(--subtle)">判定结果（按 doa_tracker.c 阈值）</div><div class="result-big" style="color:${tone};font-size:1.08rem">${esc(big)}</div><p style="font-size:13px;color:var(--muted);margin-bottom:6px">${esc(detail)}</p><div class="kv-grid">${kv.map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>`;
+  }
+
+  const birdLab = { birdCount: 0, noiseCount: 0, detected: false, smBird: 0, smNoise: 1, valid: false, silenceNext: false, history: [] };
+
+  function renderBirdLab() {
+    $("#lab-raw-bird-out").textContent = Number($("#lab-raw-bird").value).toFixed(2);
+    $("#lab-raw-noise-out").textContent = Number($("#lab-raw-noise").value).toFixed(2);
+    $("#bird-lab-result").innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="font-size:12px;color:var(--subtle)">bird_decision_t 当前状态</span><span class="badge ${birdLab.detected ? "badge-green" : ""}">${birdLab.detected ? "● BIRD DETECTED（全红 LED）" : "○ 未检出（noise）"}</span></div>
+      <div class="kv-grid">
+        <div class="kv"><span>平滑鸟声 smBird</span><b>${birdLab.smBird.toFixed(4)}</b></div>
+        <div class="kv"><span>平滑噪声 smNoise</span><b>${birdLab.smNoise.toFixed(4)}</b></div>
+        <div class="kv"><span>bird_count（需 2 窗）</span><b>${birdLab.birdCount}</b></div>
+        <div class="kv"><span>noise_count（需 2 窗）</span><b>${birdLab.noiseCount}</b></div>
+      </div>
+      ${birdLab.silenceNext ? `<p style="font-size:12px;color:var(--amber);margin:10px 0 0">下一窗将模拟“静音门控”：window_rms&lt;0.0015，跳过模型并输入 bird=0 / noise=1。</p>` : ""}`;
+    $("#bird-history").innerHTML = birdLab.history.slice().reverse().map((h) => `<li>${esc(h)}</li>`).join("");
+  }
+
+  function feedBirdWindow() {
+    const rawSliderB = Number($("#lab-raw-bird").value), rawSliderN = Number($("#lab-raw-noise").value);
+    const silence = birdLab.silenceNext;
+    birdLab.silenceNext = false;
+    const rb = silence ? 0 : rawSliderB, rn = silence ? 1 : rawSliderN;
+    if (!birdLab.valid) { birdLab.smBird = rb; birdLab.smNoise = rn; birdLab.valid = true; }
+    else { birdLab.smBird = 0.55 * rb + 0.45 * birdLab.smBird; birdLab.smNoise = 0.55 * rn + 0.45 * birdLab.smNoise; }
+    const before = birdLab.detected;
+    const reason = jsBirdDecisionUpdate(birdLab, rb, rn, birdLab.smBird, birdLab.smNoise);
+    birdLab.history.push(`窗${birdLab.history.length + 1} [${silence ? "SIL" : "MOD"}] raw=${rb.toFixed(2)}/${rn.toFixed(2)} sm=${birdLab.smBird.toFixed(2)}/${birdLab.smNoise.toFixed(2)} | ${before ? "BIRD" : "NOISE"}→${birdLab.detected ? "BIRD" : "NOISE"} | ${reason}`);
+    renderBirdLab();
+  }
+
+  function resetBirdLab() {
+    Object.assign(birdLab, { birdCount: 0, noiseCount: 0, detected: false, smBird: 0, smNoise: 1, valid: false, silenceNext: false, history: [] });
+    renderBirdLab();
+  }
+
+  function applyTheme(theme, save = true) {
+    document.documentElement.dataset.theme = theme;
+    $("#theme-toggle").textContent = `主题：${theme === "dark" ? "深色" : "浅色"}`;
+    try { if (save) localStorage.setItem("i2s-arch-theme", theme); } catch (_) {}
+  }
+
+  function initTheme() {
+    let saved = null;
+    try { saved = localStorage.getItem("i2s-arch-theme"); } catch (_) {}
+    const initial = saved === "light" || saved === "dark" ? saved : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    applyTheme(initial, false);
+  }
+
+  function bindEvents() {
+    $$(".mode-btn-shared").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+    $$(".layer-chip").forEach((b) => b.addEventListener("click", () => {
+      state.layer = b.dataset.layer;
+      updateExplorerVisuals();
+    }));
+
+    $("#module-search").addEventListener("input", (e) => {
+      state.query = e.target.value;
+      updateExplorerVisuals();
+      announce(`搜索筛选后显示 ${MODULES.filter((m) => (state.layer === "all" || m.layer === state.layer) && matchesQuery(m)).length} 个模块。`);
+    });
+    $("#module-search-form").addEventListener("submit", (e) => e.preventDefault());
+    $("#search-clear").addEventListener("click", () => {
+      state.query = "";
+      $("#module-search").value = "";
+      updateExplorerVisuals();
+      $("#module-search").focus();
+    });
+
+    $("#module-catalog").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-select-module]");
+      if (b) selectModule(b.dataset.selectModule, { resetFilters: true, focusNode: true });
+    });
+    $("#inspector-rel").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-related-module]");
+      if (b) selectModule(b.dataset.relatedModule, { resetFilters: true, focusNode: true });
+    });
+    $("#module-inspector").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-copy-path]");
+      if (b) copyText(b.dataset.copyPath, b);
+    });
+
+    $("#scenario-tabs").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-scenario]");
+      if (!b) return;
+      state.simScenario = b.dataset.scenario;
+      resetSim(true);
+      announce(`已加载场景：${SIM_SCENARIOS[state.simScenario].label}。`);
+    });
+    $("#sim-play").addEventListener("click", startSim);
+    $("#sim-step").addEventListener("click", () => {
+      stopSim();
+      if (!MODE_INFO[state.mode].scenarioSet.length) { announce("当前模式没有算法场景仿真，请切换为声源定位或音色识别模式。"); return; }
+      stepSimulation();
+    });
+    $("#sim-reset").addEventListener("click", () => { resetSim(false); announce("场景演示已重置并暂停。"); });
+    $("#sim-speed").addEventListener("change", () => {
+      if (!state.simRunning) return;
+      if (state.simTimer) clearInterval(state.simTimer);
+      const speed = Number($("#sim-speed").value) || 1;
+      state.simTimer = setInterval(() => { if (!document.hidden) stepSimulation(); }, 620 / speed);
+    });
+    $("#stage-flow").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-stage]");
+      if (!b) return;
+      stopSim();
+      state.simStage = Number(b.dataset.stage) || 0;
+      renderSim();
+      announce(`已暂停演示，当前聚焦流水线阶段：${(state.mode === "cls" ? STAGES_CLS : STAGES_DOA)[state.simStage]}。`);
+    });
+    document.addEventListener("visibilitychange", () => { if (document.hidden && state.simRunning) stopSim(); });
+
+    $("#fault-buttons").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-fault]");
+      if (!b) return;
+      state.faultId = b.dataset.fault;
+      renderFaults();
+    });
+
+    ["#lab-move", "#lab-conf", "#lab-init", "#lab-guard", "#lab-transient"].forEach((sel) => $(sel).addEventListener("input", renderTrackerLab));
+    $("#lab-raw-bird").addEventListener("input", () => { birdLab.silenceNext = false; renderBirdLab(); });
+    $("#lab-raw-noise").addEventListener("input", () => { birdLab.silenceNext = false; renderBirdLab(); });
+    $("#bird-step").addEventListener("click", feedBirdWindow);
+    $("#bird-auto-two").addEventListener("click", () => { feedBirdWindow(); feedBirdWindow(); });
+    $("#bird-reset").addEventListener("click", resetBirdLab);
+    $$("[data-bird-preset]").forEach((b) => b.addEventListener("click", () => {
+      const parts = b.dataset.birdPreset.split(",");
+      $("#lab-raw-bird").value = parts[0];
+      $("#lab-raw-noise").value = parts[1];
+      birdLab.silenceNext = parts[2] === "silence";
+      renderBirdLab();
+    }));
+
+    $$(".run-filter").forEach((b) => b.addEventListener("click", () => { state.runCat = b.dataset.runcat; renderRunForms(); }));
+    $$(".risk-filter").forEach((b) => b.addEventListener("click", () => { state.riskCat = b.dataset.riskcat; renderRisks(); }));
+
+    $("#theme-toggle").addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      applyTheme(next, true);
+      announce(`已切换为${next === "dark" ? "深色" : "浅色"}主题。`);
+    });
+  }
+
+  initTheme();
+  initArchDom();
+  buildMicAndRingDom();
+  renderModeInfo();
+  renderFaults();
+  renderRunForms();
+  renderRisks();
+  renderTrackerLab();
+  renderBirdLab();
+  bindEvents();
+  resetSim(false);
+  if (location.hash.startsWith("#mod-")) {
+    const id = location.hash.slice(5);
+    if (MODULE_MAP[id]) selectModule(id, { silent: true });
+  } else {
+    selectModule("audio", { silent: true });
+  }
+})();
+</script>
+</body>
+</html>
