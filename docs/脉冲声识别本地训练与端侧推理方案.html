@@ -1,0 +1,1858 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark light">
+<title>脉冲声识别方案 · 本地训练与端侧 INT8 推理 | i2s_es7210_sound</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #08111f;
+  --bg-elev: #0e1a2e;
+  --surface: #12213a;
+  --surface-2: #182a46;
+  --surface-3: #203555;
+  --line: #2c4365;
+  --line-strong: #4b6b95;
+  --text: #eef4ff;
+  --muted: #b4c2d8;
+  --subtle: #93a5c0;
+  --cyan: #4de3d1;
+  --cyan-soft: rgba(77, 227, 209, 0.14);
+  --blue: #78b4ff;
+  --blue-soft: rgba(120, 180, 255, 0.15);
+  --amber: #f6c85f;
+  --amber-soft: rgba(246, 200, 95, 0.14);
+  --rose: #ff8fa3;
+  --rose-soft: rgba(255, 143, 163, 0.14);
+  --green: #6ee7a8;
+  --green-soft: rgba(110, 231, 168, 0.14);
+  --violet: #c4b5fd;
+  --violet-soft: rgba(196, 181, 253, 0.14);
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.32);
+  --radius: 18px;
+  --radius-sm: 11px;
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f2f6fc;
+  --bg-elev: #e9f0fa;
+  --surface: #ffffff;
+  --surface-2: #f4f7fc;
+  --surface-3: #e6eef9;
+  --line: #c9d6e8;
+  --line-strong: #8fa7c8;
+  --text: #10213b;
+  --muted: #3e5473;
+  --subtle: #536b8b;
+  --cyan: #007d70;
+  --cyan-soft: rgba(0, 125, 112, 0.11);
+  --blue: #155ec2;
+  --blue-soft: rgba(21, 94, 194, 0.1);
+  --amber: #8b5a00;
+  --amber-soft: rgba(180, 118, 0, 0.13);
+  --rose: #b42346;
+  --rose-soft: rgba(180, 35, 70, 0.1);
+  --green: #047857;
+  --green-soft: rgba(4, 120, 87, 0.11);
+  --violet: #6941c6;
+  --violet-soft: rgba(105, 65, 198, 0.1);
+  --shadow: 0 14px 36px rgba(15, 35, 65, 0.1);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+body {
+  margin: 0;
+  background:
+    radial-gradient(1000px 460px at 10% -5%, rgba(77,227,209,.10) 0%, transparent 60%),
+    radial-gradient(900px 420px at 95% 0%, rgba(120,180,255,.12) 0%, transparent 60%),
+    var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  line-height: 1.75;
+  font-size: 15.5px;
+}
+a { color: var(--cyan); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 1px 6px;
+  color: var(--text);
+  word-break: break-word;
+}
+button { font-family: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+.topbar {
+  position: sticky; top: 0; z-index: 50;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-inner {
+  max-width: 1260px; margin: 0 auto; padding: 10px 20px;
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+}
+.brand { font-weight: 700; font-size: 15px; letter-spacing: .3px; color: var(--text); white-space: nowrap; }
+.brand span { color: var(--cyan); }
+.topnav { display: flex; gap: 3px; flex-wrap: wrap; flex: 1; }
+.topnav a { color: var(--muted); font-size: 12.5px; padding: 5px 9px; border-radius: 8px; }
+.topnav a:hover { color: var(--text); background: var(--surface-2); text-decoration: none; }
+
+.container { max-width: 1260px; margin: 0 auto; padding: 26px 20px 80px; }
+.hero {
+  background: linear-gradient(135deg, var(--surface) 0%, var(--bg-elev) 100%);
+  border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 34px 36px; box-shadow: var(--shadow); margin-bottom: 28px;
+}
+.hero h1 { margin: 10px 0 12px; font-size: clamp(26px, 3.6vw, 40px); line-height: 1.25; letter-spacing: -.5px; }
+.hero h1 em { font-style: normal; color: var(--cyan); }
+.hero p.lead { color: var(--muted); font-size: 16.5px; max-width: 980px; margin: 0 0 18px; }
+.eyebrow { color: var(--cyan); font-family: var(--font-mono); font-size: 12.5px; letter-spacing: 1.4px; text-transform: uppercase; font-weight: 700; }
+.badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12.5px; font-weight: 600; padding: 4px 11px; border-radius: 999px;
+  border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text);
+}
+.badge-cyan { background: var(--cyan-soft); color: var(--cyan); border-color: var(--cyan); }
+.badge-green { background: var(--green-soft); color: var(--green); border-color: var(--green); }
+.badge-amber { background: var(--amber-soft); color: var(--amber); border-color: var(--amber); }
+.badge-rose { background: var(--rose-soft); color: var(--rose); border-color: var(--rose); }
+.badge-violet { background: var(--violet-soft); color: var(--violet); border-color: var(--violet); }
+
+.btn {
+  background: var(--surface-2); color: var(--text);
+  border: 1px solid var(--line-strong); border-radius: 9px;
+  padding: 7px 14px; font-size: 13px; line-height: 1.4;
+  transition: background .15s, border-color .15s, transform .1s;
+}
+.btn:hover { background: var(--surface-3); border-color: var(--cyan); }
+.btn:active { transform: translateY(1px); }
+.btn-primary { background: var(--cyan); color: #06231f; border-color: var(--cyan); font-weight: 700; }
+:root[data-theme="light"] .btn-primary { color: #ffffff; background: #007d70; border-color: #007d70; }
+.btn-sm { padding: 4px 10px; font-size: 12px; border-radius: 7px; }
+.btn-active { border-color: var(--cyan); background: var(--cyan-soft); color: var(--cyan); font-weight: 700; }
+
+section.card {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 28px 30px; margin-bottom: 26px;
+  box-shadow: 0 8px 26px rgba(0,0,0,.08);
+}
+section.card > h2 { margin: 0 0 8px; font-size: 23px; letter-spacing: -.2px; }
+section.card > h2 .sec-num { color: var(--cyan); font-family: var(--font-mono); font-size: 18px; margin-right: 10px; }
+.sec-sub { margin: 0 0 20px; color: var(--muted); font-size: 14.5px; }
+h3 { font-size: 17px; margin: 22px 0 10px; }
+
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 960px) { .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+  section.card { padding: 20px 16px; }
+  .hero { padding: 24px 20px; }
+}
+
+.callout {
+  border: 1px solid var(--line-strong); border-left: 4px solid var(--cyan);
+  background: var(--surface-2); border-radius: 10px; padding: 14px 18px; margin: 14px 0;
+  font-size: 14.5px;
+}
+.callout-warn { border-left-color: var(--amber); background: var(--amber-soft); }
+.callout-danger { border-left-color: var(--rose); background: var(--rose-soft); }
+.callout-ok { border-left-color: var(--green); background: var(--green-soft); }
+.callout-title { font-weight: 700; margin-bottom: 4px; display: block; }
+
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; margin: 12px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: var(--surface-2); font-weight: 700; color: var(--text); white-space: nowrap; }
+tr:last-child td { border-bottom: none; }
+tbody tr:hover td { background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
+
+pre.code-block {
+  position: relative; background: #07101e; color: #dce8ff;
+  border: 1px solid var(--line); border-radius: 12px;
+  padding: 16px 18px; overflow-x: auto; margin: 10px 0;
+  font-family: var(--font-mono); font-size: 12.5px; line-height: 1.62; max-height: 560px;
+}
+:root[data-theme="light"] pre.code-block { background: #0f1d33; color: #e6efff; }
+.code-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 12px 0 4px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+.code-head code { font-size: 12px; }
+
+.controls {
+  display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center;
+  background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 12px; padding: 13px 16px; margin-bottom: 14px;
+}
+.ctrl { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--muted); min-width: 150px; }
+.ctrl-row { flex-direction: row; align-items: center; gap: 10px; }
+.ctrl label { font-weight: 600; color: var(--text); display: flex; justify-content: space-between; gap: 10px; }
+.ctrl output { font-family: var(--font-mono); color: var(--cyan); font-weight: 700; }
+input[type="range"] { width: 100%; accent-color: var(--cyan); }
+canvas.viz {
+  width: 100%; display: block; background: var(--bg-elev);
+  border: 1px solid var(--line); border-radius: 12px;
+}
+.stat-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+@media (max-width: 860px) { .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.stat-box { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+.stat-box .k { font-size: 12px; color: var(--muted); }
+.stat-box .v { font-size: 20px; font-weight: 800; font-family: var(--font-mono); color: var(--text); margin-top: 2px; }
+.stat-box .v.cyan { color: var(--cyan); }
+.stat-box .v.amber { color: var(--amber); }
+.stat-box .v.rose { color: var(--rose); }
+.stat-box .v.green { color: var(--green); }
+
+/* Pipeline interactive */
+.filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.pipe-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; position: relative; }
+@media (max-width: 1000px) { .pipe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .pipe-grid { grid-template-columns: 1fr; } }
+.pipe-node {
+  text-align: left; background: var(--surface-2); color: var(--text);
+  border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 13px;
+  transition: transform .12s, border-color .15s, background .15s, opacity .15s;
+  display: flex; flex-direction: column; gap: 5px; min-height: 118px;
+}
+.pipe-node:hover { transform: translateY(-2px); border-color: var(--cyan); }
+.pipe-node.selected { border-color: var(--cyan); background: var(--cyan-soft); box-shadow: 0 0 0 3px rgba(77,227,209,.12); }
+.pipe-node.dim { opacity: .28; }
+.pipe-node .idx { font-family: var(--font-mono); font-size: 11px; color: var(--cyan); font-weight: 700; }
+.pipe-node .ttl { font-weight: 700; font-size: 14.5px; line-height: 1.35; }
+.pipe-node .tag { font-size: 11px; color: var(--muted); margin-top: auto; }
+.pipe-detail {
+  margin-top: 16px; background: var(--surface-2); border: 1px solid var(--line-strong);
+  border-radius: 12px; padding: 18px 22px;
+}
+.pipe-detail h4 { margin: 0 0 8px; font-size: 17px; }
+.pipe-detail ul { margin: 6px 0 0; padding-left: 20px; font-size: 14px; color: var(--muted); }
+.pipe-detail ul li strong { color: var(--text); }
+
+/* Leakage grid */
+.leak-grid { display: grid; grid-template-columns: repeat(16, 1fr); gap: 6px; margin: 12px 0; }
+@media (max-width: 900px) { .leak-grid { grid-template-columns: repeat(8, 1fr); } }
+.leak-cell { border-radius: 7px; padding: 8px 4px; text-align: center; font-family: var(--font-mono); font-size: 11px; font-weight: 700; border: 1px solid transparent; }
+.leak-tr { background: var(--blue-soft); color: var(--blue); border-color: var(--blue); }
+.leak-va { background: var(--amber-soft); color: var(--amber); border-color: var(--amber); }
+.leak-te { background: var(--green-soft); color: var(--green); border-color: var(--green); }
+.leak-cell.overlap { outline: 2px dashed var(--rose); outline-offset: 1px; }
+
+.op-pill { display: inline-block; padding: 5px 12px; margin: 4px; border-radius: 8px; font-family: var(--font-mono); font-size: 13px; font-weight: 700; border: 1px solid var(--green); background: var(--green-soft); color: var(--green); }
+.op-bad { border-color: var(--rose); background: var(--rose-soft); color: var(--rose); }
+
+.qbar-row { display: grid; grid-template-columns: 90px 1fr 90px; align-items: center; gap: 12px; margin: 8px 0; font-size: 13.5px; }
+.qbar-track { background: var(--surface-2); border-radius: 8px; height: 28px; overflow: hidden; border: 1px solid var(--line); }
+.qbar-fill { height: 100%; background: var(--cyan); width: 0%; transition: width .25s; display: flex; align-items: center; padding-left: 10px; color: #06231f; font-size: 12px; font-weight: 700; white-space: nowrap; }
+
+.check-item { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border-radius: 9px; cursor: pointer; font-size: 14px; }
+.check-item:hover { background: var(--surface-2); }
+.check-item input { margin-top: 5px; accent-color: var(--cyan); width: 16px; height: 16px; flex-shrink: 0; }
+.check-item.done span { text-decoration: line-through; color: var(--subtle); }
+.progress-wrap { background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; height: 12px; overflow: hidden; margin: 10px 0 16px; }
+.progress-fill { height: 100%; background: var(--cyan); width: 0%; transition: width .2s; }
+
+.flow-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 980px) { .flow-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .flow-steps { grid-template-columns: 1fr; } }
+.step-card { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 15px 16px; }
+.step-card h4 { margin: 4px 0 8px; font-size: 15px; }
+.step-card p { margin: 0; font-size: 13.5px; color: var(--muted); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+.legend span i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+footer { text-align: center; color: var(--subtle); font-size: 13px; padding: 20px 0 10px; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">脉冲声识别方案 <span>/ Local → INT8 → ESP32-S3</span></div>
+    <nav class="topnav">
+      <a href="#overview">总览对比</a>
+      <a href="#pipeline">链路节点</a>
+      <a href="#window">窗口模拟</a>
+      <a href="#cmvn">CMVN门控</a>
+      <a href="#train">本地训练</a>
+      <a href="#quant">INT8量化</a>
+      <a href="#deploy">端侧部署</a>
+      <a href="#decision">阈值冷却</a>
+      <a href="#verify">验收清单</a>
+    </nav>
+    <a class="btn btn-sm" href="./脉冲声识别本地训练与端侧推理方案.md">Markdown 原文</a>
+    <button class="btn btn-sm" id="btn-theme" type="button">切换主题</button>
+  </div>
+</header>
+
+<main class="container">
+
+<section class="hero" id="overview">
+  <div class="eyebrow">i2s_es7210_sound · 脉冲声（拍桌 / 敲击）识别技术方案</div>
+  <h1>本地训练 + INT8 全整数量化，<br>参考现有架构在 <em>ESP32-S3</em> 上离线推理</h1>
+  <p class="lead">训练在本地 Mac/PC 用 TensorFlow/Keras 完成，经 TFLiteConverter 导出 INT8 <code>.tflite</code>；设备端复用现有组件里的 TFLite Micro 运行时、MFCC 函数和 48k→16k 抗混叠前端，自写轻量推理包装与「阈值 + 冷却」判定，绕开 Studio 元数据与 2 秒长窗限制。</p>
+  <div class="badges">
+    <span class="badge badge-cyan">本地 Keras 训练 · 不依赖 EI 云端</span>
+    <span class="badge badge-green">TFLite Micro 100% 本地推理</span>
+    <span class="badge badge-violet">复用 C++ extract_mfcc_features 保证特征一致</span>
+    <span class="badge badge-amber">0.5s 窗 / 100ms hop + 350ms 冷却</span>
+  </div>
+
+  <div class="callout callout-warn" style="margin-top:22px">
+    <span class="callout-title">开始前必知：默认固件不是分类模式</span>
+    <code>main/app_mode.h:18</code> 当前是 <code>APP_MODE = APP_MODE_SOUND_LOCALIZATION</code>（1，声源定位），鸟叫识别代码包在 <code>APP_MODE_SOUND_CLASSIFY</code>（= 2）条件编译内。做脉冲识别建议新增 <code>APP_MODE_PULSE_CLASSIFY = 3</code>（并同步更新 <code>main/app_mode.h:20-22</code> 的合法性检查），把脉冲链路独立出来，保留原有定位与鸟叫模式可切换。
+  </div>
+</section>
+
+<section class="card">
+  <h2><span class="sec-num">01</span>为什么不能照搬鸟叫的 2 秒窗口与 2 窗确认</h2>
+  <p class="sec-sub">拍桌等脉冲声的物理能量集中在几毫秒到几十毫秒，与持续数百毫秒～数秒的鸟叫差异很大。下表左侧为仓库源码实测值（已逐项核实），右侧为本方案推荐值。</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>维度</th><th>当前鸟叫方案（代码实测）</th><th>拍桌脉冲挑战</th><th>脉冲方案建议</th></tr></thead>
+      <tbody>
+        <tr><td><strong>窗口长度</strong></td><td>2.0s = 32000 点 @16kHz（<code>model_metadata.h:92</code>）</td><td>脉冲在 2s 内能量占比 &lt;1%，被背景严重稀释</td><td><strong>0.5s = 8000 点</strong>起步（后续可试 0.3s）</td></tr>
+        <tr><td><strong>MFCC 帧长 / 帧移</strong></td><td>20ms / 20ms（<code>model_variables.h:60-61</code>）</td><td>20ms 步长对瞬态包络时间分辨率太粗</td><td><strong>10ms / 5ms</strong>（理论 99 帧 × 13 = 1287 维）</td></tr>
+        <tr><td><strong>取窗方式</strong></td><td>攒满 2s 非重叠窗口盲送（<code>main/main.c:1090</code>）</td><td>敲击落在窗口任意位置，响应慢且相位随机</td><td><strong>环形缓冲 + 每 100ms 滑窗</strong>（二期可改事件触发 + 预滚）</td></tr>
+        <tr><td><strong>判定逻辑</strong></td><td><code>bird_decision.c</code> 连续 <strong>2 窗</strong>确认（<code>:23-34</code>）</td><td>2s 窗下延迟 2～4s；单拍常凑不够连续 2 窗</td><td><strong>单窗分数 ≥ 阈值 + 冷却 350ms</strong></td></tr>
+        <tr><td><strong>MFCC 后处理</strong></td><td>含 CMVNW 均值方差归一化（<code>ei_run_dsp.h:275</code>，win_size=101）</td><td>CMVN 会把纯底噪也归一成零均值单位方差</td><td><strong>保留 AGC 前 window_rms 静音门控</strong></td></tr>
+        <tr><td><strong>模型标签</strong></td><td>3 类（家麻雀、noise、红领绿鹦鹉）合并成鸟 vs 噪声</td><td>拍桌、敲门、拍手频谱高度相似</td><td>先按真实混淆源设 3～4 类，重点补硬负样本</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="grid-2">
+    <div class="callout" style="margin:10px 0">
+      <span class="callout-title">外部参考：SoundCommand「手掌拍桌」原型</span>
+      你工作区的相邻项目 <code>/Users/hwp/Dev/HWP/HaoWenMaker/XiaoJiu/SoundCommand</code> 正是手掌拍桌识别：0.5s 窗 / 0.1s 步长 / 置信度阈值默认 0.7 / 冷却默认 0.35s（见其 <code>CLAUDE.md:23,52,58</code>）。它的节奏参数和「冷却防连击」思路可直接借鉴，还支持用左右能量比与 GCC-PHAT 区分左右掌击（<code>audio_features.py:103-120</code>）。
+    </div>
+    <div class="callout callout-warn" style="margin:10px 0">
+      <span class="callout-title">为什么 SoundCommand 的模型不能直接搬上 MCU</span>
+      SoundCommand 用 sklearn <code>RandomForestClassifier</code>（<code>train.py</code>）+ librosa 特征均值统计，树模型无法直接导出成紧凑的 INT8 TFLite 神经网络。端侧 INT8 推理部分建议改用 Keras 小型 CNN 训练；随机森林只作 PC 端原型验证。
+    </div>
+  </div>
+</section>
+
+<section class="card" id="pipeline">
+  <h2><span class="sec-num">02</span>交互式全链路：点击节点查看「复用还是改造」</h2>
+  <p class="sec-sub">整条链路分本地训练侧与 ESP32-S3 端侧两部分。点击任意节点卡片查看参数、源码出处与工程注意事项；上方按钮可按域高亮过滤。</p>
+  <div class="filter-bar" id="pipe-filters">
+    <button class="btn btn-sm btn-active" data-filter="all" type="button">全部节点</button>
+    <button class="btn btn-sm" data-filter="host" type="button">本地 Mac / PC（训练侧）</button>
+    <button class="btn btn-sm" data-filter="front" type="button">设备前端（Core 1 采集）</button>
+    <button class="btn btn-sm" data-filter="infer" type="button">端侧推理（Core 0）</button>
+    <button class="btn btn-sm" data-filter="post" type="button">决策与输出</button>
+  </div>
+  <div class="pipe-grid" id="pipe-grid"></div>
+  <div class="pipe-detail" id="pipe-detail" aria-live="polite"></div>
+
+  <div class="callout" style="margin-top:18px">
+    <span class="callout-title">现有架构可直接复用的资产清单</span>
+    直接复用：ES7210 I2S TDM 采集（48kHz/16bit）、<code>choose_ei_channel()</code>（<code>main/main.c:656-672</code>）、AGC 参数（<code>:117-123</code>）、<code>ei_decim_push()</code> 12 抽头 FIR 3:1 抽取（<code>:682-726</code>）、Core 1 / Core 0 双任务分工（<code>:1329-1338</code>）、<code>edge_impulse</code> 组件里的 TFLite Micro 与 MFCC 实现、Wi-Fi SSE 推送与灯环反馈。<br>
+    <strong>不复用</strong>：<code>run_classifier()</code> 与 <code>model_metadata.h</code> 生成宏、<code>bird_decision.c</code> 长窗状态机、<code>ei_syntiant_fallback.cpp</code>（旧版零向量兼容桩，不在当前链路）。
+  </div>
+</section>
+
+<section class="card" id="window">
+  <h2><span class="sec-num">03</span>交互模拟：窗口长度、帧移与确认策略对延迟的影响</h2>
+  <p class="sec-sub">时间轴上 <strong>t = 1.00s</strong> 处有一次孤立拍桌（窄脉冲 + 短衰减尾音），背景含少量噪声。切到「当前鸟叫」预设观察一个关键源码事实：<code>bird_decision.c:26-31</code> 要求非重叠 2s 窗里<strong>每一窗</strong>的 <code>raw_bird ≥ 0.85</code> 且连续 2 窗，而孤立脉冲只会落进其中 1 个窗口，第 2 窗 <code>raw</code> 分数掉下来导致确认链断开、<strong>直接漏报</strong>。</p>
+  <div class="filter-bar" id="win-presets">
+    <button class="btn btn-sm" data-preset="bird" type="button">当前鸟叫：2.0s 窗 / 20ms 步长 / 2窗确认</button>
+    <button class="btn btn-sm btn-active" data-preset="pulse" type="button">脉冲推荐：0.5s 窗 / 5ms 步长 / 1次判定</button>
+    <button class="btn btn-sm" data-preset="custom" type="button">自定义参数</button>
+  </div>
+  <div class="controls">
+    <div class="ctrl"><label>窗口长度 <output id="win-len-val">0.50 s</output></label><input type="range" id="win-len" min="0.2" max="2.0" step="0.1" value="0.5"></div>
+    <div class="ctrl"><label>滑窗间隔 hop <output id="win-hop-val">100 ms</output></label><input type="range" id="win-hop" min="50" max="2000" step="50" value="100"></div>
+    <div class="ctrl"><label>MFCC 帧移 <output id="win-stride-val">5 ms</output></label><input type="range" id="win-stride" min="5" max="20" step="5" value="5"></div>
+    <div class="ctrl"><label>连续确认次数 <output id="win-conf-val">1 窗</output></label><input type="range" id="win-conf" min="1" max="2" step="1" value="1"></div>
+    <div class="ctrl ctrl-row" style="align-self:flex-end"><button class="btn btn-primary" id="win-play" type="button">▶ 播放时间推进</button><button class="btn" id="win-reset" type="button">重置</button></div>
+  </div>
+  <canvas class="viz" id="win-canvas" height="300"></canvas>
+  <div class="legend">
+    <span><i style="background:#78b4ff"></i>音频波形与衰减尾音</span>
+    <span><i style="background:#4de3d1"></i>模型窗口覆盖范围</span>
+    <span><i style="background:#f6c85f"></i>MFCC 分析帧刻度</span>
+    <span><i style="background:#ff8fa3"></i>拍桌起点 t=1.00s</span>
+    <span><i style="background:#6ee7a8"></i>满足确认条件并触发</span>
+  </div>
+  <div class="stat-strip">
+    <div class="stat-box"><div class="k">窗口覆盖帧数（MFCC 维度）</div><div class="v cyan" id="win-stat-dim">-</div></div>
+    <div class="stat-box"><div class="k">脉冲能量帧占整窗比例（特征纯度）</div><div class="v amber" id="win-stat-purity">-</div></div>
+    <div class="stat-box"><div class="k">理想条件下从拍击到触发延迟</div><div class="v green" id="win-stat-latency">-</div></div>
+    <div class="stat-box"><div class="k">当前模拟时钟 / 状态</div><div class="v" id="win-stat-clock">未开始</div></div>
+  </div>
+</section>
+
+<section class="card" id="cmvn">
+  <h2><span class="sec-num">04</span>关键细节：EI 的 MFCC 内含 CMVN —— 静音门控不能省</h2>
+  <p class="sec-sub">源码核实：<code>extract_mfcc_features()</code>（<code>ei_run_dsp.h:226-283</code>）依次执行 <strong>预加重（:244）→ speechpy MFCC（:266-268）→ CMVNW 滑窗均值方差归一化（:275）→ 行优先展平成 1×N（:281-282）</strong>。输出的矩阵内部形状是 <code>(rows=帧数, cols=13)</code>（<code>feature.hpp:721,809</code>）。</p>
+  <div class="callout callout-danger">
+    <span class="callout-title">不要用 librosa 默认 MFCC 训练，再拿 EI C 函数推理</span>
+    librosa 默认 <code>n_fft=2048</code>、<code>center=True</code> 边界补零、滤波器与对数尺度不同，且没有预加重和 CMVN。特征分布对不上，模型上板基本失效。最省事的办法是：<strong>Mac 主机端直接编译 SDK 的这份 C++ <code>extract_mfcc_features()</code> 来批量生成训练特征</strong>（通过小工具或 ctypes 动态库），训练和端侧共享同一份源码。
+  </div>
+  <div class="controls">
+    <div class="ctrl ctrl-row"><label>输入信号：</label>
+      <button class="btn btn-sm cmvn-sig btn-active" data-sig="noise" type="button">纯安静底噪</button>
+      <button class="btn btn-sm cmvn-sig" data-sig="slap" type="button">一次拍桌</button>
+      <button class="btn btn-sm cmvn-sig" data-sig="speech" type="button">连续说话</button>
+    </div>
+    <div class="ctrl ctrl-row"><label><input type="checkbox" id="cmvn-on" checked style="accent-color:var(--cyan)"> 开启 CMVN 归一化</label></div>
+    <div class="ctrl"><label>AGC 前 window_rms <output id="cmvn-rms-val">0.0008</output></label><input type="range" id="cmvn-rms" min="0.0002" max="0.08" step="0.0002" value="0.0008"></div>
+    <div class="ctrl"><label>静音门控阈值 <output id="cmvn-gate-val">0.0015</output></label><input type="range" id="cmvn-gate" min="0.0005" max="0.01" step="0.0001" value="0.0015"></div>
+  </div>
+  <div class="grid-2">
+    <div>
+      <div class="code-head"><span id="cmvn-title">13 维 MFCC 热力图（上=低阶系数，蓝→红为低→高）</span></div>
+      <canvas class="viz" id="cmvn-canvas" height="240"></canvas>
+    </div>
+    <div class="pipe-detail" style="margin-top:0">
+      <h4>当前门控判定与解释</h4>
+      <div class="stat-strip" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <div class="stat-box"><div class="k">静音门控结果</div><div class="v" id="cmvn-verdict" style="font-size:16px">-</div></div>
+        <div class="stat-box"><div class="k">输入模型类别倾向</div><div class="v cyan" id="cmvn-tendency" style="font-size:16px">-</div></div>
+      </div>
+      <ul id="cmvn-explain" style="margin-top:12px"></ul>
+      <div class="table-wrap" style="margin-top:12px">
+        <table>
+          <thead><tr><th>MFCC 配置字段</th><th>脉冲建议值</th><th>约束</th></tr></thead>
+          <tbody>
+            <tr><td><code>implementation_version</code></td><td>1</td><td>必须 1～4（<code>ei_run_dsp.h:233</code>）</td></tr>
+            <tr><td><code>axes</code></td><td>1</td><td>强制为 1（<code>:229</code>）</td></tr>
+            <tr><td><code>frame_length / stride</code></td><td>0.01f / 0.005f</td><td>10ms / 5ms</td></tr>
+            <tr><td><code>num_cepstral / filters / fft</code></td><td>13 / 32 / 256</td><td>FFT ≥ 帧长 160 点</td></tr>
+            <tr><td><code>win_size</code>（CMVN）</td><td>101</td><td>≥ 帧数时为整窗归一化</td></tr>
+            <tr><td><code>low / high_frequency</code></td><td>200 / 0</td><td><code>0</code> = Nyquist 8kHz</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="card" id="train">
+  <h2><span class="sec-num">05</span>本地训练：采数、防泄漏切分与 Keras → INT8</h2>
+  <p class="sec-sub">核心原则：<strong>用目标板 ES7210 在真实桌面与安装结构下采数据</strong>；Python 离线复现同样的 12 抽头抽取和 AGC；用 C++ MFCC 提特征；按录制批次分组切分数据防泄漏。</p>
+
+  <div class="grid-3">
+    <div class="callout" style="margin:0">
+      <span class="callout-title">① 用目标板录 48kHz 原始 PCM</span>
+      拍桌声含大量桌面固体传导声，受桌面材质（木/玻璃/金属）、敲击位置与力度、麦增益（当前模拟 30dB + 数字 12dB）影响很大。电脑麦克风录的数据训出来搬上板通常严重失配。连续采集可用 <code>DOA_PCM_STREAM</code> 构建与 <code>tools/capture_doa_stream.py</code>。
+    </div>
+    <div class="callout callout-warn" style="margin:0">
+      <span class="callout-title">② Mac 运行采数脚本的坑</span>
+      <code>tools/capture_doa_stream.py:12</code> 写了 <code>import winsound</code>（Windows 专用）。在 Mac 上先删掉声音播放部分或换成 <code>afplay</code>/<code>sounddevice</code>；只使用 <code>crc_errors</code>、<code>sequence_gaps</code>、<code>dma_overflows</code> 全为 0 的干净录音。
+    </div>
+    <div class="callout callout-ok" style="margin:0">
+      <span class="callout-title">③ 离线复现设备前端再切片</span>
+      在 Python 里对 48k WAV 应用同样的 12 抽头系数（<code>main/main.c:682-685</code>）+ 3:1 抽取 + AGC（目标 RMS 0.045、增益 [0.70, 6.00]、EMA α=0.09），得到 16k PCM 后再做增强、切片与 C++ MFCC。
+    </div>
+  </div>
+
+  <h3>类别与样本量建议：误报率由「硬负样本」决定</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>类别</th><th>定位</th><th>采集要点与起步数量</th></tr></thead>
+      <tbody>
+        <tr><td><code>slap</code> 手掌拍桌</td><td><span class="badge badge-cyan">目标正类</span></td><td><strong>500+ 次</strong>独立拍击；覆盖近/中/远距离、4 个方向、轻重不同力度、不同敲击者与手掌/拳头差异</td></tr>
+        <tr><td><code>knock</code> 指节敲桌 / 敲门</td><td><span class="badge badge-amber">硬负样本</span></td><td>300+ 次（若希望指节敲也算触发，就明确合并进 <code>slap</code> 定义，别混标）</td></tr>
+        <tr><td><code>clap</code> 拍手</td><td><span class="badge badge-amber">硬负样本</span></td><td>300+ 次，高频瞬态与拍桌接近，最能检验模型分辨力</td></tr>
+        <tr><td><code>typing</code> 键盘 / 杯子碰桌</td><td><span class="badge badge-violet">桌面干扰负类</span></td><td>每类 200+ 次，贴近真实桌面使用场景</td></tr>
+        <tr><td><code>noise</code> 底噪 / 说话 / 音乐</td><td><span class="badge badge-green">背景负类</span></td><td>合计 30 分钟以上多场景录音，切片覆盖不同时间段</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>交互演示：为什么「随机打散重叠切片」会造成数据泄漏？</h3>
+  <p class="sec-sub" style="margin-bottom:10px">下面 64 格代表连续录音上相邻 100ms 步长切出的 64 个窗口（相邻窗口重叠 80%）。红色虚线框表示该切片与<strong>其他集合中的重叠邻居</strong>存在数据泄漏。切换切分方式对比泄漏率：</p>
+  <div class="filter-bar" id="leak-btns">
+    <button class="btn btn-sm" data-mode="random" type="button">错误做法：随机打散切片 8:1:1</button>
+    <button class="btn btn-sm btn-active" data-mode="group" type="button">正确做法：按录制批次/位置分组切分</button>
+  </div>
+  <div class="leak-grid" id="leak-grid"></div>
+  <div class="stat-strip">
+    <div class="stat-box"><div class="k">训练集占比</div><div class="v" id="leak-train">-</div></div>
+    <div class="stat-box"><div class="k">验证 / 测试占比</div><div class="v" id="leak-vt">-</div></div>
+    <div class="stat-box"><div class="k">测试集中含「训练集重叠邻居」的比例</div><div class="v rose" id="leak-rate">-</div></div>
+    <div class="stat-box"><div class="k">指标可信度</div><div class="v" id="leak-verdict" style="font-size:15px">-</div></div>
+  </div>
+
+  <h3>Keras 网络与 INT8 量化完整脚本</h3>
+  <p class="sec-sub">只用现有 <code>tflite-resolver.h:37-43</code> 已注册的 6 个算子（<code>Add / Conv2D / FullyConnected / MaxPool2D / Reshape / Softmax</code>），端侧零新增算子。</p>
+  <div class="code-head"><span><code>train_and_quantize.py</code>（特征 X 来自 C++ MFCC，按录制批次切分后 reshape 为 <code>(N, frames, 13, 1)</code>）</span><button class="btn btn-sm copy-btn" data-src="src-train" type="button">复制代码</button></div>
+  <pre class="code-block"><code id="code-train"></code></pre>
+</section>
+
+<section class="card" id="quant">
+  <h2><span class="sec-num">06</span>INT8 量化沙盒：搞懂 scale、zero_point 与算子白名单</h2>
+  <p class="sec-sub">端侧直接读 <code>s_input-&gt;params.scale</code> 和 <code>s_input-&gt;params.zero_point</code>，不要把量化系数写死。当前鸟模型输出就是标准的 <code>scale = 1/256 = 0.00390625</code>、<code>zero_point = -128</code>（<code>model_variables.h:119-122</code>）。</p>
+  <div class="grid-2">
+    <div class="pipe-detail" style="margin-top:0">
+      <h4>输入特征量化实验</h4>
+      <div class="controls" style="flex-direction:column;align-items:stretch;gap:10px">
+        <div class="ctrl"><label>输入浮点特征 x <output id="q-x-val">12.50</output></label><input type="range" id="q-x" min="-30" max="40" step="0.1" value="12.5"></div>
+        <div class="ctrl"><label>输入量化 scale <output id="q-scale-val">0.2500</output></label><input type="range" id="q-scale" min="0.05" max="1.0" step="0.01" value="0.25"></div>
+        <div class="ctrl"><label>输入 zero_point <output id="q-zp-val">-10</output></label><input type="range" id="q-zp" min="-128" max="127" step="1" value="-10"></div>
+      </div>
+      <div class="stat-strip" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <div class="stat-box"><div class="k">量化后 INT8 q</div><div class="v cyan" id="q-out-q">-</div></div>
+        <div class="stat-box"><div class="k">反量化回浮点 x̂</div><div class="v" id="q-out-x">-</div></div>
+        <div class="stat-box"><div class="k">单次量化误差</div><div class="v amber" id="q-out-err">-</div></div>
+        <div class="stat-box"><div class="k">是否发生 int8 饱和截断</div><div class="v" id="q-out-clip" style="font-size:16px">-</div></div>
+      </div>
+      <div class="callout" style="margin-bottom:0;font-family:var(--font-mono);font-size:13px" id="q-formula"></div>
+    </div>
+    <div class="pipe-detail" style="margin-top:0">
+      <h4>算子白名单与红线</h4>
+      <p style="font-size:14px;color:var(--muted);margin:4px 0">当前 resolver 已注册的 6 个算子（直接用即可）：</p>
+      <div>
+        <span class="op-pill">Add</span><span class="op-pill">Conv2D</span><span class="op-pill">FullyConnected</span><span class="op-pill">MaxPool2D</span><span class="op-pill">Reshape</span><span class="op-pill">Softmax</span>
+      </div>
+      <p style="font-size:14px;color:var(--muted);margin:14px 0 4px">容易踩雷的结构（不在白名单，避免或手动注册算子）：</p>
+      <div>
+        <span class="op-pill op-bad">GlobalAvgPool → ReduceMean</span><span class="op-pill op-bad">Lambda 自定义层</span><span class="op-pill op-bad">LeakyReLU / PReLU</span>
+      </div>
+      <ul style="font-size:13.5px;color:var(--muted);padding-left:20px;margin-top:14px">
+        <li><strong>ReLU 放心用</strong>：以 <code>activation="relu"</code> 写在 Conv2D / Dense 里，TFLite 转换时会融合进主算子，不单独占算子。</li>
+        <li><strong>Flatten 放心用</strong>：转成 <code>Reshape</code>，直接连接后面 Dense。</li>
+        <li><strong>BatchNorm 可用</strong>：放在激活前，转换时会折叠进卷积权重；小数据集配合 Dropout 防过拟合。</li>
+        <li><strong>代表集代表性</strong>：量化掉点多半是代表集太窄。取 300～500 条覆盖<strong>全部类别 + 纯背景噪声</strong>的真实 C++ MFCC 特征。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="card" id="deploy">
+  <h2><span class="sec-num">07</span>端侧部署：嵌入模型、自写 TFLM 包装与链接避坑</h2>
+  <p class="sec-sub">绕过 <code>run_classifier()</code> 与 EI 元数据：模型通过 ESP-IDF 原生 <code>EMBED_FILES</code> 嵌入，C++ 直接调 <code>extract_mfcc_features</code> 与 <code>MicroInterpreter</code>。</p>
+
+  <div class="callout callout-danger">
+    <span class="callout-title">链接避坑：extract_mfcc_features 是非 static 全局函数</span>
+    它在 <code>ei_run_dsp.h:226</code> 直接定义在头文件里（外部链接）。现有的 <code>main/bird_ai/ei_inference.cpp</code> 包含了 <code>ei_run_classifier.h</code>。如果你的新 <code>pulse_inference.cpp</code> 也包含它，且两个文件同时在 <code>main/CMakeLists.txt:SRCS</code> 里，链接会报 <code>multiple definition of extract_mfcc_features</code>。<br>
+    <strong>处理</strong>：脉冲模式下从 <code>SRCS</code> 移除 <code>bird_ai/ei_inference.cpp</code>（可用 CMake 按 <code>APP_MODE</code> 或编译选项条件选择），保证全工程只有一个翻译单元包含它。另外 MFCC 缓冲每次调用前要重设 <code>rows/cols</code> 容量，因为该函数末尾会把它们改写成 <code>1 × N</code>。
+  </div>
+
+  <div class="code-head"><span><code>main/CMakeLists.txt</code> 改动要点</span><button class="btn btn-sm copy-btn" data-src="src-cmake" type="button">复制代码</button></div>
+  <pre class="code-block"><code id="code-cmake"></code></pre>
+
+  <div class="code-head"><span><code>main/pulse_ai/pulse_inference.cpp</code> 参考骨架（MFCC → INT8 量化 → Invoke → 反量化）</span><button class="btn btn-sm copy-btn" data-src="src-cpp" type="button">复制代码</button></div>
+  <pre class="code-block"><code id="code-cpp"></code></pre>
+
+  <h3>前端环形缓冲与滑窗改造要点（改 main.c 的 <code>APP_MODE</code> 分支）</h3>
+  <ul style="font-size:14.5px;color:var(--muted);padding-left:22px">
+    <li><strong>保留采集前端</strong>：在 Core 1 <code>audio_task</code> 里继续跑 <code>choose_ei_channel</code>、AGC 和 <code>ei_decim_push</code>，拿到连续 16kHz int16 流。</li>
+    <li><strong>环形缓冲</strong>：维护 1 秒容量（16000 个 <code>int16</code>，32KB）的 16kHz 环形缓冲。每新写入 1600 点（100ms），非阻塞向推理队列投递一次任务（队列满直接丢，<strong>绝不阻塞音频采集</strong>，沿用 <code>main/main.c:1099-1103</code> 策略）。</li>
+    <li><strong>只取最新帧</strong>：<code>inference_task</code>（Core 0）从队列取任务时可排空积压、只保留最新一帧，再从环形缓冲快照最近 8000 点并计算放大前的 <code>window_rms</code>。这样模型永远在处理「最近的声音」，不会越积越落后。</li>
+    <li><strong>二期可选事件触发</strong>：若要进一步降低误报，在环形缓冲上用 5ms 子块能量超自适应噪声底做瞬态触发，截取前 50ms 预滚 + 后 300～450ms 送分类，让脉冲在窗口内位置对齐。仓库已有 <code>TRANSIENT_BLOCK_SAMPLES</code>（96 点 = 2ms）与噪声底跟踪逻辑可参考（<code>main/main.c:128-159</code>）。</li>
+    <li><strong>启动联网注意</strong>：推理本身完全离线，但现有启动流程 <code>wifi_server_init()</code> 在任务创建之前（<code>main/main.c:1317-1318</code>），断网重试会推迟任务启动。纯离线部署可考虑把它移到后台任务。</li>
+  </ul>
+</section>
+
+<section class="card" id="decision">
+  <h2><span class="sec-num">08</span>交互模拟器：阈值、冷却时间与「拍一下响几次」</h2>
+  <p class="sec-sub">模拟 24 秒现场：包含 9 次真实拍桌（含弱拍、远拍与 300ms 间隔连拍）、拍手/敲门/键盘等干扰声。模型按 0.5s 窗口内证据充足度给出目标类分数（事件接近窗口左缘被截断时分数回落）。调节阈值、冷却和投票策略，看误报、漏报与重复触发如何变化；也可用下方按钮实时注入声音。</p>
+  <div class="controls">
+    <div class="ctrl"><label>目标分数阈值 <output id="pd-th-val">0.80</output></label><input type="range" id="pd-th" min="0.50" max="0.98" step="0.01" value="0.80"></div>
+    <div class="ctrl"><label>冷却时间 cooldown <output id="pd-cd-val">350 ms</output></label><input type="range" id="pd-cd" min="0" max="1200" step="50" value="350"></div>
+    <div class="ctrl ctrl-row"><label>策略：</label>
+      <button class="btn btn-sm pd-mode btn-active" data-mode="single" type="button">单窗 + 冷却</button>
+      <button class="btn btn-sm pd-mode" data-mode="vote" type="button">2 个 hop 投票</button>
+    </div>
+    <div class="ctrl ctrl-row" style="align-self:flex-end">
+      <button class="btn btn-primary" id="pd-play" type="button">▶ 播放</button>
+      <button class="btn" id="pd-reset" type="button">重置</button>
+      <button class="btn btn-sm" id="pd-speed" type="button">1× 速度</button>
+    </div>
+  </div>
+  <div class="filter-bar" style="margin-bottom:10px">
+    <button class="btn btn-sm" data-inject="slap" type="button">+ 在当前时刻注入拍桌 (0.90)</button>
+    <button class="btn btn-sm" data-inject="weak" type="button">+ 注入弱拍/远拍 (0.68)</button>
+    <button class="btn btn-sm" data-inject="clap" type="button">+ 注入拍手干扰 (0.76)</button>
+  </div>
+  <canvas class="viz" id="pd-canvas" height="280"></canvas>
+  <div class="legend">
+    <span><i style="background:#78b4ff"></i>分类器目标类分数曲线</span>
+    <span><i style="background:#6ee7a8"></i>命中拍桌触发（绿竖线）</span>
+    <span><i style="background:#f6c85f"></i>超阈值但被冷却抑制（防连响）</span>
+    <span><i style="background:#ff8fa3"></i>误报（干扰声触发）</span>
+    <span><i style="background:#c4b5fd"></i>投票窗口内暂存的第一票</span>
+  </div>
+  <div class="stat-strip">
+    <div class="stat-box"><div class="k">拍桌事件数 / 已命中</div><div class="v green" id="pd-stat-tp">0 / 0</div></div>
+    <div class="stat-box"><div class="k">漏报（整段未触发到目标）</div><div class="v rose" id="pd-stat-fn">0</div></div>
+    <div class="stat-box"><div class="k">误报（非拍桌触发）</div><div class="v rose" id="pd-stat-fp">0</div></div>
+    <div class="stat-box"><div class="k">冷却成功拦截的重复触发</div><div class="v amber" id="pd-stat-sup">0</div></div>
+  </div>
+
+  <h3>纯 C 判定模块（便于用仓库 tests/ 主机测试框架做单元测试）</h3>
+  <div class="code-head"><span><code>main/pulse_ai/pulse_decision.c</code>（纯逻辑无硬件依赖，可用 ctypes 测试）</span><button class="btn btn-sm copy-btn" data-src="src-decision" type="button">复制代码</button></div>
+  <pre class="code-block"><code id="code-decision"></code></pre>
+</section>
+
+<section class="card" id="verify">
+  <h2><span class="sec-num">09</span>四关验收法与可勾选落地清单</h2>
+  <p class="sec-sub">严格按「特征 → 量化 → 离线长录音 → 真机闭环」逐关验证。任何一关不过都不往下一步走，避免把特征错误当成模型调参问题。勾选进度会自动保存在本机浏览器。</p>
+  <div class="flow-steps">
+    <div class="step-card"><span class="badge badge-cyan">第 1 关 · 特征一致性</span><h4>Mac C MFCC vs 板端 C MFCC</h4><p>同一段 16k PCM（底噪/拍桌/拍手/说话）分别喂给 Mac 编译的 <code>extract_mfcc_features</code> 与板端函数，串口比对输出。<br><strong>通过标准</strong>：形状与排布一致，数值误差在浮点舍入级（~1e-4 内）。</p></div>
+    <div class="step-card"><span class="badge badge-green">第 2 关 · INT8 一致性</span><h4>Python TFLite vs 板端 TFLM</h4><p>同一 PCM 特征量化后分别送入 Python <code>tf.lite.Interpreter</code> 与板端 <code>MicroInterpreter</code>，对比输出 INT8 原值。<br><strong>通过标准</strong>：输出 INT8 完全相等或最多差 1 LSB。不一致先查 reshape 排布与 scale/zp。</p></div>
+    <div class="step-card"><span class="badge badge-amber">第 3 关 · 离线指标</span><h4>未见位置测试 + 30min 长录音</h4><p>测试集来自没见过的录制轮次/位置；再用 30～60 分钟真实环境连续录音离线滑窗模拟（0.5s 窗/100ms 步长/阈值/冷却）。<br><strong>通过标准</strong>：每小时误报次数达标再烧录。</p></div>
+    <div class="step-card"><span class="badge badge-violet">第 4 关 · 真机闭环</span><h4>分距离/方向召回与长稳</h4><p>0.3m/1m/2m、4 个方向各 50 次拍击测召回；拍手/敲门/键盘/放杯子/说话/音乐抗干扰；连续挂机数小时看内存与看门狗。<br><strong>通过标准</strong>：召回、延迟、每小时误报同时达标。</p></div>
+  </div>
+
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:22px">
+    <h3 style="margin:0">落地执行清单</h3>
+    <div><span style="font-family:var(--font-mono);font-size:14px;color:var(--cyan)" id="check-pct">0 / 0</span> <button class="btn btn-sm" id="check-reset" type="button" style="margin-left:10px">清空勾选</button></div>
+  </div>
+  <div class="progress-wrap"><div class="progress-fill" id="check-bar"></div></div>
+  <div class="grid-2" id="check-list"></div>
+
+  <h3>常见问题排查速查表</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>现象</th><th>最可能原因</th><th>处理方向</th></tr></thead>
+      <tbody>
+        <tr><td>链接报 <code>multiple definition of extract_mfcc_features</code></td><td>两个 <code>.cpp</code> 同时包含了 EI 推理头文件</td><td>脉冲构建移除 <code>bird_ai/ei_inference.cpp</code>，只留一个包含者</td></tr>
+        <tr><td><code>AllocateTensors</code> 失败 / 提示缺 <code>ReduceMean</code></td><td>用了 <code>GlobalAveragePooling2D</code> 或 arena 不够</td><td>改用 <code>Flatten + Dense</code>；注册缺失算子；调大 arena 并按 <code>arena_used_bytes()</code> 收敛</td></tr>
+        <tr><td>报 <code>feature mismatch: got ... expected ...</code></td><td>端侧窗口长度或 MFCC 参数与训练不一致</td><td>核对 <code>signal.total_length</code>、帧长 0.01f、帧移 0.005f、13 维</td></tr>
+        <tr><td>离线分数很好，上板几乎恒定输出一类</td><td>训练用了 librosa 特征，或特征行列转置反了</td><td>训练改用同一个 C++ <code>extract_mfcc_features</code>；核对行优先 <code>(frames, 13)</code></td></tr>
+        <tr><td>安静房间偶尔误报</td><td>CMVN 把底噪归一成高方差 + 静音门控太松</td><td>提高放大前 <code>window_rms</code> 门控阈值；训练代表集补纯噪声样本</td></tr>
+        <tr><td>拍一下触发好几次</td><td>冷却时间盖不住桌面余振与衰减尾音</td><td><code>cooldown_ms</code> 从 350ms 提到 450～600ms；或用事件触发对齐窗口</td></tr>
+        <tr><td>测试集 99%，实测乱报</td><td>相邻重叠切片随机切进训练/测试集（数据泄漏）</td><td>按录制批次/日期/位置分组切分；只用独立长录音算误报率</td></tr>
+        <tr><td>拍手/敲门大量误判成拍桌</td><td>硬负样本数量或多样性不足</td><td>补对应类别的多位置、多力度实录负样本重训，看混淆矩阵</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer>
+  i2s_es7210_sound · 脉冲声识别本地训练与端侧 INT8 推理方案 · 配套 Markdown：<a href="./脉冲声识别本地训练与端侧推理方案.md">脉冲声识别本地训练与端侧推理方案.md</a><br>
+  所有「现有代码值」均对照当前工作区源码核实；模拟器为教学演示模型，用于理解窗口、CMVN、量化与状态机机制。
+</footer>
+</main>
+
+<!-- 原始代码模板：放在 text/plain 脚本块中避免 HTML 转义错误，页面加载后由 JS 注入并支持一键复制 -->
+<script type="text/plain" id="src-train">import numpy as np
+import tensorflow as tf
+from sklearn.metrics import classification_report, confusion_matrix
+
+# N_FRAMES 以 C++ extract_mfcc_features 实际输出为准（0.5s 窗、10ms/5ms 理论 99 帧）
+N_FRAMES, N_MFCC = 99, 13
+CLASS_NAMES = ["slap", "knock", "clap", "noise"]  # 替换为你的实际标签与顺序
+N_CLASSES = len(CLASS_NAMES)
+
+
+def build_model() -> tf.keras.Model:
+    # 只用现有 tflite-resolver.h 的 6 个算子可表达的结构：
+    # Conv2D / MaxPool2D / Reshape(Flatten) / FullyConnected / Softmax (+ Add)
+    model = tf.keras.Sequential([
+        tf.keras.layers.Input(shape=(N_FRAMES, N_MFCC, 1)),
+        tf.keras.layers.Conv2D(16, (3, 3), padding="same", activation="relu"),
+        tf.keras.layers.MaxPool2D((2, 2)),
+        tf.keras.layers.Conv2D(32, (3, 3), padding="same", activation="relu"),
+        tf.keras.layers.MaxPool2D((2, 2)),
+        tf.keras.layers.Flatten(),  # 转 Reshape；勿用 GlobalAveragePooling2D(ReduceMean)
+        tf.keras.layers.Dense(32, activation="relu"),
+        tf.keras.layers.Dropout(0.2),
+        tf.keras.layers.Dense(N_CLASSES, activation="softmax"),
+    ])
+    model.compile(optimizer=tf.keras.optimizers.Adam(1e-3),
+                  loss="sparse_categorical_crossentropy",
+                  metrics=["accuracy"])
+    return model
+
+
+# X/y 要求：在波形域完成数据增强（加背景噪声 SNR -5~20dB、随机时间平移）后，
+# 用与设备同一个 C++ extract_mfcc_features() 提特征，再 reshape 成 (N, 99, 13, 1)。
+# 切分必须按「录制轮次 / 日期 / 摆放位置」分组，不能随机打散重叠滑窗切片！
+X_train = np.load("X_train.npy").reshape(-1, N_FRAMES, N_MFCC, 1).astype(np.float32)
+y_train = np.load("y_train.npy")
+X_val   = np.load("X_val.npy").reshape(-1, N_FRAMES, N_MFCC, 1).astype(np.float32)
+y_val   = np.load("y_val.npy")
+X_test  = np.load("X_test.npy").reshape(-1, N_FRAMES, N_MFCC, 1).astype(np.float32)
+y_test  = np.load("y_test.npy")
+
+model = build_model()
+model.fit(
+    X_train, y_train, validation_data=(X_val, y_val),
+    epochs=80, batch_size=32,
+    callbacks=[
+        tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=12,
+                                         restore_best_weights=True),
+        tf.keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=5),
+    ],
+)
+
+float_pred = model.predict(X_test).argmax(axis=1)
+print("=== Float32 test ===")
+print(confusion_matrix(y_test, float_pred, labels=range(N_CLASSES)))
+print(classification_report(y_test, float_pred, target_names=CLASS_NAMES))
+
+# ---- 全整数 INT8 训练后量化（PTQ）----
+rng = np.random.RandomState(42)
+# 代表集必须覆盖所有类别 + 纯背景噪声的真实特征
+rep_source = np.concatenate([X_train, X_val], axis=0)
+rep_indices = rng.choice(len(rep_source), size=min(500, len(rep_source)), replace=False)
+
+
+def representative_dataset():
+    for idx in rep_indices:
+        # 给转换器未量化的 float32 批次，转换器按推理时的预处理校准量化范围
+        yield [rep_source[idx:idx + 1].astype(np.float32)]
+
+
+converter = tf.lite.TFLiteConverter.from_keras_model(model)
+converter.optimizations = [tf.lite.Optimize.DEFAULT]
+converter.representative_dataset = representative_dataset
+converter.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS_INT8]
+converter.inference_input_type = tf.int8
+converter.inference_output_type = tf.int8
+
+tflite_bytes = converter.convert()
+with open("pulse_int8.tflite", "wb") as f:
+    f.write(tflite_bytes)
+print(f"Saved pulse_int8.tflite: {len(tflite_bytes)} bytes")
+
+# ---- 用 TFLite 解释器在本地独立测试集上验收 INT8 模型 ----
+interp = tf.lite.Interpreter(model_path="pulse_int8.tflite")
+interp.allocate_tensors()
+in_det = interp.get_input_details()[0]
+out_det = interp.get_output_details()[0]
+in_scale, in_zp = in_det["quantization"]
+out_scale, out_zp = out_det["quantization"]
+print("Input tensor:", in_det["shape"], "quant:", in_det["quantization"])
+print("Output tensor:", out_det["shape"], "quant:", out_det["quantization"])
+
+int8_preds = []
+for x in X_test:
+    xf = x[np.newaxis, ...].astype(np.float32)
+    q = np.clip(np.round(xf / in_scale) + in_zp, -128, 127).astype(np.int8)
+    interp.set_tensor(in_det["index"], q)
+    interp.invoke()
+    out_q = interp.get_tensor(out_det["index"])[0].astype(np.float32)
+    probs = (out_q - out_zp) * out_scale  # 反量化后为各类概率（Softmax 量化输出）
+    int8_preds.append(int(probs.argmax()))
+
+print("=== INT8 test ===")
+print(confusion_matrix(y_test, int8_preds, labels=range(N_CLASSES)))
+print(classification_report(y_test, int8_preds, target_names=CLASS_NAMES))
+</script>
+
+<script type="text/plain" id="src-cmake"># 1) 把模型文件放到 main/pulse_int8.tflite（直接放 main/ 下符号名最固定）
+#    在 main/CMakeLists.txt 的 idf_component_register(...) 中：
+
+SRCS
+     "main.c"
+     # ... 保留其他源码 ...
+     "pulse_ai/pulse_decision.c"
+     # 注意：脉冲模式下移除 "bird_ai/ei_inference.cpp"，避免重复定义符号！
+
+INCLUDE_DIRS "."
+             "doa"
+             "bird_ai"
+             "pulse_ai"       # 新增头文件目录
+             # ... 其他目录 ...
+
+PRIV_REQUIRES esp_driver_i2s esp_driver_gpio esp_driver_i2c
+              # ... 原有依赖全部保留 ...
+              edge_impulse      # main/CMakeLists.txt 原本就有，直接复用 TFLM 与 MFCC
+
+EMBED_FILES "pulse_int8.tflite" # 生成 _binary_pulse_int8_tflite_start / _end 符号
+
+# 2) 如果用条件编译同时保留鸟叫和脉冲模式，可在 CMake 里加自定义选项（例如 -D PULSE_MODE=ON）：
+#    if(PULSE_MODE)
+#        # SRCS 用 pulse_ai/pulse_inference.cpp，不加 bird_ai/ei_inference.cpp
+#    else()
+#        # 保持原有 bird_ai/ei_inference.cpp
+#    endif()
+
+# 3) 烧录后想确认嵌入符号名（文件名或目录改过的话）：
+#    xtensa-esp32s3-elf-nm build/i2s_es7210_sound.elf | grep pulse_int8
+</script>
+
+<script type="text/plain" id="src-cpp">// main/pulse_ai/pulse_inference.cpp
+#include <cmath>
+#include <cstdint>
+
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "esp_heap_caps.h"
+
+#include "model-parameters/model_metadata.h"  // ei_dsp_config_mfcc_t
+#include "edge-impulse-sdk/classifier/ei_run_dsp.h"  // extract_mfcc_features, EIDSP_OK
+#include "edge-impulse-sdk/tensorflow/lite/micro/micro_interpreter.h"
+#include "edge-impulse-sdk/tensorflow/lite/micro/micro_mutable_op_resolver.h"
+#include "edge-impulse-sdk/tensorflow/lite/schema/schema_generated.h"
+
+extern "C" {
+extern const uint8_t pulse_int8_tflite_start[] asm("_binary_pulse_int8_tflite_start");
+extern const uint8_t pulse_int8_tflite_end[]   asm("_binary_pulse_int8_tflite_end");
+}
+
+namespace {
+constexpr size_t kArenaSize = 64 * 1024;  // 先用 64KB 试跑，之后按 arena_used_bytes() 缩小到 ~1.2 倍
+uint8_t *s_arena = nullptr;
+tflite::MicroInterpreter *s_interp = nullptr;
+TfLiteTensor *s_input = nullptr;
+TfLiteTensor *s_output = nullptr;
+size_t s_expected_features = 0;
+
+// 必须与训练/主机端生成训练特征时的 MFCC 配置完全一致！
+ei_dsp_config_mfcc_t make_mfcc_config() {
+    ei_dsp_config_mfcc_t c{};
+    c.block_id = 0;
+    c.implementation_version = 1;  // 合法范围 1~4（ei_run_dsp.h:233）
+    c.axes = 1;                    // 必须为 1（ei_run_dsp.h:229）
+    c.named_axes = nullptr;
+    c.named_axes_size = 0;
+    c.num_cepstral = 13;
+    c.frame_length = 0.01f;   // 10ms 帧长
+    c.frame_stride = 0.005f;  // 5ms 帧移
+    c.num_filters = 32;
+    c.fft_length = 256;
+    c.win_size = 101;         // CMVN 滑窗（>= 总帧数即整窗归一化）
+    c.low_frequency = 200;
+    c.high_frequency = 0;     // 0 表示 Nyquist（8kHz）
+    c.pre_cof = 0.98f;
+    c.pre_shift = 1;
+    return c;
+}
+ei_dsp_config_mfcc_t s_mfcc_cfg = make_mfcc_config();
+
+const int16_t *s_pcm = nullptr;
+size_t s_pcm_len = 0;
+
+int pcm_signal_get_data(size_t offset, size_t length, float *out) {
+    for (size_t i = 0; i < length; ++i) {
+        size_t idx = offset + i;
+        out[i] = (idx < s_pcm_len) ? (static_cast<float>(s_pcm[idx]) / 32768.0f) : 0.0f;
+    }
+    return 0;
+}
+}  // namespace
+
+extern "C" int pulse_inference_init(size_t *out_input_features) {
+    s_arena = static_cast<uint8_t *>(
+        heap_caps_aligned_alloc(16, kArenaSize, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL));
+    if (!s_arena) return -1;
+
+    // resolver 生命周期必须覆盖 interpreter，故声明为 static
+    static tflite::MicroMutableOpResolver<6> resolver;
+    resolver.AddAdd();
+    resolver.AddConv2D();
+    resolver.AddFullyConnected();
+    resolver.AddMaxPool2D();
+    resolver.AddReshape();
+    resolver.AddSoftmax();
+
+    const tflite::Model *model = tflite::GetModel(pulse_int8_tflite_start);
+    s_interp = new tflite::MicroInterpreter(model, resolver, s_arena, kArenaSize);
+    if (s_interp->AllocateTensors() != kTfLiteOk) {
+        ESP_LOGE("pulse", "AllocateTensors failed (check resolver ops or arena size)");
+        return -2;
+    }
+    s_input = s_interp->input(0);
+    s_output = s_interp->output(0);
+    s_expected_features = s_input->bytes;  // INT8 张量 1 字节 1 元素，bytes 即元素总数
+
+    ESP_LOGI("pulse", "model=%uB arena_used=%uB input=%s(%zu) output=%s(%zu)",
+             (unsigned)(pulse_int8_tflite_end - pulse_int8_tflite_start),
+             (unsigned)s_interp->arena_used_bytes(),
+             TfLiteTypeGetName(s_input->type), s_input->bytes,
+             TfLiteTypeGetName(s_output->type), s_output->bytes);
+
+    if (s_input->type != kTfLiteInt8 || s_output->type != kTfLiteInt8) {
+        ESP_LOGE("pulse", "Model is not fully INT8 quantized");
+        return -3;
+    }
+    if (out_input_features) *out_input_features = s_expected_features;
+    return 0;
+}
+
+// 输入：16kHz 单声道 int16 PCM（建议 8000 点 = 0.5s）
+// out_scores 为调用方提供的目标标签顺序概率数组，长度 >= max_classes
+extern "C" int pulse_run_inference(const int16_t *pcm, int pcm_len,
+                                   float *out_scores, int max_classes,
+                                   float *out_dsp_ms, float *out_nn_ms) {
+    if (!s_interp || !pcm || !out_scores || max_classes <= 0) return -1;
+
+    int64_t t0 = esp_timer_get_time();
+    s_pcm = pcm;
+    s_pcm_len = static_cast<size_t>(pcm_len);
+
+    signal_t sig;
+    sig.total_length = s_pcm_len;
+    sig.get_data = &pcm_signal_get_data;
+
+    // 缓冲容量给足；每次调用前构造新 matrix_t 重设 rows/cols 容量
+    // （extract_mfcc_features 结束时会把输出改写成 rows=1, cols=帧数*13）
+    static float s_feat_buf[4096];
+    ei::matrix_t feat(1, sizeof(s_feat_buf) / sizeof(s_feat_buf[0]), s_feat_buf);
+
+    if (extract_mfcc_features(&sig, &feat, &s_mfcc_cfg, 16000.0f) != EIDSP_OK) {
+        return -2;
+    }
+    int64_t t1 = esp_timer_get_time();
+
+    size_t feature_count = static_cast<size_t>(feat.cols);
+    if (feature_count != s_expected_features || s_input->type != kTfLiteInt8) {
+        ESP_LOGE("pulse", "feature mismatch: got %zu expected %zu",
+                 feature_count, s_expected_features);
+        return -3;
+    }
+
+    // 特征已按 (帧数, 13) 行优先展平，与 Keras Input(99, 13, 1) 内存顺序一致
+    const float in_scale = s_input->params.scale;
+    const int32_t in_zp = s_input->params.zero_point;
+    for (size_t i = 0; i < feature_count; ++i) {
+        long q = std::lround(s_feat_buf[i] / in_scale) + in_zp;
+        if (q < -128) q = -128;
+        else if (q > 127) q = 127;
+        s_input->data.int8[i] = static_cast<int8_t>(q);
+    }
+
+    if (s_interp->Invoke() != kTfLiteOk) return -4;
+    int64_t t2 = esp_timer_get_time();
+
+    int n = max_classes;
+    if (s_output->bytes < static_cast<size_t>(n)) n = static_cast<int>(s_output->bytes);
+    const float out_scale = s_output->params.scale;
+    const int32_t out_zp = s_output->params.zero_point;
+    for (int i = 0; i < n; ++i) {
+        out_scores[i] = (static_cast<float>(s_output->data.int8[i]) - out_zp) * out_scale;
+    }
+    if (out_dsp_ms) *out_dsp_ms = (t1 - t0) / 1000.0f;
+    if (out_nn_ms) *out_nn_ms = (t2 - t1) / 1000.0f;
+    return 0;
+}
+</script>
+
+<script type="text/plain" id="src-decision">// main/pulse_ai/pulse_decision.h 与 pulse_decision.c 合并示意（建议拆成 .h + .c）
+#include <stdbool.h>
+#include <stdint.h>
+
+typedef struct {
+    uint32_t last_trigger_ms;
+    bool has_triggered;
+    // 可选：轻量投票模式用（连续 hop 间隔 100ms）
+    uint8_t vote_count;
+} pulse_decision_t;
+
+void pulse_decision_init(pulse_decision_t *st) {
+    if (!st) return;
+    st->last_trigger_ms = 0;
+    st->has_triggered = false;
+    st->vote_count = 0;
+}
+
+// 单次 hop 调用；返回 true 表示本次允许触发动作。
+// threshold 建议 0.80~0.85 起步；cooldown_ms 建议 350ms（盖住拍桌衰减尾音）。
+bool pulse_decision_update(pulse_decision_t *st,
+                           float target_score, float threshold,
+                           bool silence_gated, uint32_t now_ms,
+                           uint32_t cooldown_ms) {
+    if (!st || silence_gated || target_score < threshold) {
+        return false;
+    }
+    if (!st->has_triggered ||
+        (uint32_t)(now_ms - st->last_trigger_ms) >= cooldown_ms) {
+        st->last_trigger_ms = now_ms;
+        st->has_triggered = true;
+        return true;
+    }
+    return false;  // 冷却期内：抑制尾音/余振造成的重复触发
+}
+</script>
+
+<script>
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const root = document.documentElement;
+
+  // ---------- Theme ----------
+  const savedTheme = (() => { try { return localStorage.getItem("pulse-theme"); } catch (e) { return null; } })();
+  if (savedTheme === "light" || savedTheme === "dark") root.setAttribute("data-theme", savedTheme);
+  $("btn-theme").addEventListener("click", () => {
+    const next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("pulse-theme", next); } catch (e) {}
+    drawWindowSim();
+    drawCmvn();
+    drawPd();
+  });
+
+  function palette() {
+    const dark = root.getAttribute("data-theme") !== "light";
+    return dark ? {
+      bg: "#0e1a2e", text: "#eef4ff", muted: "#93a5c0", line: "#2c4365",
+      cyan: "#4de3d1", blue: "#78b4ff", amber: "#f6c85f", rose: "#ff8fa3", green: "#6ee7a8", violet: "#c4b5fd"
+    } : {
+      bg: "#f4f7fc", text: "#10213b", muted: "#536b8b", line: "#c9d6e8",
+      cyan: "#007d70", blue: "#155ec2", amber: "#9a6400", rose: "#b42346", green: "#047857", violet: "#6941c6"
+    };
+  }
+
+  function setupCanvas(canvas, cssHeight) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.max(280, canvas.clientWidth || canvas.parentElement.clientWidth || 800);
+    canvas.style.height = cssHeight + "px";
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(cssHeight * dpr);
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, cssHeight);
+    return { ctx, w, h: cssHeight };
+  }
+
+  // ---------- Code blocks & copy ----------
+  ["src-train", "src-cmake", "src-cpp", "src-decision"].forEach((sid) => {
+    const targetMap = { "src-train": "code-train", "src-cmake": "code-cmake", "src-cpp": "code-cpp", "src-decision": "code-decision" };
+    $(targetMap[sid]).textContent = $(sid).textContent.trim();
+  });
+
+  document.querySelectorAll(".copy-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const text = $(btn.getAttribute("data-src")).textContent.trim();
+      const done = () => {
+        const old = btn.textContent;
+        btn.textContent = "已复制 ✓";
+        btn.classList.add("btn-active");
+        setTimeout(() => { btn.textContent = old; btn.classList.remove("btn-active"); }, 1500);
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      } else {
+        fallbackCopy(text, done);
+      }
+    });
+  });
+
+  function fallbackCopy(text, done) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); done(); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  // ---------- Pipeline nodes ----------
+  const NODES = [
+    { title: "目标板实录采数", group: "host", tag: "目标板麦克风 · 非电脑麦", reuse: "新增采集流程", points: [
+      ["采什么", "用 ES7210 在真实桌面、真实安装结构下录 48kHz/4ch 原始 WAV（可开 DOA_PCM_STREAM）。拍桌含大量固体传导声，桌面材质、敲击位置、麦增益（30dB 模拟 + 12dB 数字）都会改变频谱。"],
+      ["Mac 工具坑", "tools/capture_doa_stream.py 第 12 行 import winsound，Mac 上须删掉播放部分或换成 afplay / sounddevice；只用 CRC/序号/DMA 溢出全为 0 的录音。"],
+      ["负样本", "重点录硬负样本：指节敲桌/敲门 knock、拍手 clap、键盘 typing、杯子碰桌，以及 30 分钟以上背景说话/音乐/底噪。"]
+    ]},
+    { title: "离线复现设备前端", group: "host", tag: "对齐 main.c 前端", reuse: "Python 复刻现有参数", points: [
+      ["为什么要对齐", "训练输入分布必须等于板上模型实际看到的分布。AGC、滤波、抽取任一处不一致都会造成离线好、真机差。"],
+      ["具体参数", "12 抽头 FIR 系数取 main/main.c:682-685，3:1 抽取（相位对齐 phase % 3 == 0）→ 16kHz；AGC 目标 RMS 0.045、增益 [0.70, 6.00]、低于 0.0012 不放大、EMA α=0.09（main/main.c:117-123）。"],
+      ["切片", "0.5s（8000 点）窗口，正样本覆盖脉冲在窗内不同位置；按「录制批次/位置」分组切 train/val/test，杜绝相邻 100ms 重叠切片跨集合泄漏。"]
+    ]},
+    { title: "C++ MFCC 批量提特征", group: "host", tag: "共用 extract_mfcc_features", reuse: "直接复用 SDK C 源码", points: [
+      ["为什么不用 librosa", "librosa 默认 n_fft=2048、center=True 补零、滤波器与对数定义不同且无 CMVN。而 EI 的 extract_mfcc_features 内部有预加重（0.98）+ CMVNW（ei_run_dsp.h:275）。"],
+      ["落地方式", "在 Mac 用 clang++ 编译 SDK 的 DSP 源码成小工具或 .dylib（ctypes 调用），输入 16k int16 PCM 和 ei_dsp_config_mfcc_t，输出 float 特征 reshape 成 (frames, 13)。"],
+      ["好处", "训练与推理跑同一份 C 函数，天然零特征偏差；波形域加噪/平移增强提完特征后即可训练。"]
+    ]},
+    { title: "Keras 小 CNN 训练", group: "host", tag: "TFLM 算子白名单内", reuse: "新建本地训练脚本", points: [
+      ["推荐结构", "Input(frames, 13, 1) → Conv2D(16,3×3,same,relu) → MaxPool(2,2) → Conv2D(32,3×3,same,relu) → MaxPool(2,2) → Flatten → Dense(32,relu) → Dropout(0.2) → Dense(N,softmax)。"],
+      ["算子约束", "只用现有 tflite-resolver.h 的 Add / Conv2D / FullyConnected / MaxPool2D / Reshape / Softmax。避免 GlobalAveragePooling2D（产生 ReduceMean）、Lambda、PReLU/LeakyReLU。"],
+      ["增强重点", "CMVN 会抵消整体音量增益，因此叠加真实背景噪声（改变 SNR）和时间平移增强比单纯调音量更有效。"]
+    ]},
+    { title: "INT8 全整数 PTQ 导出", group: "host", tag: "导出 pulse_int8.tflite", reuse: "TFLiteConverter", points: [
+      ["关键设置", "optimizations=[Optimize.DEFAULT]，target_spec.supported_ops=[TFLITE_BUILTINS_INT8]，inference_input_type=tf.int8，inference_output_type=tf.int8。"],
+      ["代表集", "用 300～500 条覆盖全部类别和纯噪声的真实 MFCC float32 特征做 representative_dataset。本地 tf.lite.Interpreter 先测 INT8 精度，掉幅控制在 1～2% 内。"],
+      ["体积预期", "小 CNN 模型一般几十 KB 级，模型权重常驻 Flash（EMBED_FILES 嵌入）。"]
+    ]},
+    { title: "采集 / 选麦 / AGC / 抽取", group: "front", tag: "Core 1 · audio_task 优先级 5", reuse: "几乎原样复用", points: [
+      ["代码位置", "choose_ei_channel（main/main.c:656-672，1.35× 回差选最强麦）、AGC（:1067-1079）、ei_decim_push（:700-726，12 抽头低通 + 3:1 抽取）。"],
+      ["注意边界", "现有代码只在 2s 窗口开头选一次麦（:1063）；改成环形缓冲后，拍桌场景仍建议「每个推理快照选最强通道」或沿用懒切换策略，避免一窗内换麦串音色。"]
+    ]},
+    { title: "16k 环形缓冲 + 滑窗快照", group: "front", tag: "替代 2s 攒满窗口", reuse: "改造窗口投递逻辑", points: [
+      ["结构", "在 audio_task 写 1 秒容量（16000 int16，32KB）环形缓冲；每新写 1600 点（100ms）非阻塞投递一次任务（队列满直接丢，不阻塞 I2S）。"],
+      ["防积压", "inference_task 收任务时排空队列只取最新帧，快照最近 8000 点 PCM 并计算放大前 window_rms，防止推理速度略慢时处理越来越旧的历史声音。"]
+    ]},
+    { title: "静音门控 + MFCC", group: "infer", tag: "Core 0 · inference_task", reuse: "复用 C 函数 + 门控", points: [
+      ["静音门控", "window_rms（AGC 放大前能量）低于阈值直接跳过模型，按负类结果送入后处理（参考 main/main.c:793-795 的做法）。CMVN 会把底噪也归一化，门控不可省。"],
+      ["MFCC 调用", "pulse_inference.cpp 直接调用 extract_mfcc_features，signal.total_length=8000，配置 frame_length=0.01f、frame_stride=0.005f、num_cepstral=13、win_size=101 等（与训练完全一致）。"],
+      ["内存细节", "extract_mfcc_features 末尾把 matrix 改成 rows=1, cols=帧数*13；每次调用前重设 rows/cols 容量。"]
+    ]},
+    { title: "INT8 量化 + TFLM Invoke", group: "infer", tag: "直接调 MicroInterpreter", reuse: "自写推理包装", points: [
+      ["量化输入", "读 input->params.scale / zero_point：q = clamp(round(f/scale)+zp, -128, 127) 填入 input->data.int8。展平顺序为行优先 (frames, 13)，与 Keras (frames, 13, 1) 一致。"],
+      ["推理与输出", "常驻 MicroInterpreter 与 arena（初始化一次，启动时打印 arena_used_bytes() 再收缩 arena），Invoke 后按 (q - out_zp) * out_scale 反量化得到各类概率。"],
+      ["链接红线", "ei_run_dsp.h 中 extract_mfcc_features 非 static：把 bird_ai/ei_inference.cpp 从脉冲模式的 SRCS 去掉，避免重复符号。"]
+    ]},
+    { title: "阈值 + 冷却 → 动作输出", group: "post", tag: "替代 bird_decision", reuse: "新写纯 C 判定模块", points: [
+      ["判定规则", "静音未触发且 slap 分数 ≥ 阈值（起步 0.80~0.85）且距上次触发 ≥ 冷却（起步 350ms）才触发；冷却期拦截尾音/余振造成的二次触发。"],
+      ["测试与输出", "纯 C 模块 pulse_decision.c 可仿照 tests/test_bird_decision.py 在 Mac 上做主机测试。触发后点亮灯环（参考 led_update_detection）、串口日志或 Wi-Fi 推送。"]
+    ]}
+  ];
+
+  const groupName = { host: "本地训练侧（Mac/PC）", front: "设备前端（Core 1）", infer: "端侧推理（Core 0）", post: "决策与输出" };
+  let selectedNode = 7;
+  const grid = $("pipe-grid");
+
+  NODES.forEach((n, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "pipe-node";
+    b.innerHTML = '<span class="idx">' + String(i + 1).padStart(2, "0") + " · " + groupName[n.group] + '</span><span class="ttl">' + n.title + '</span><span class="tag">' + n.tag + "</span>";
+    b.addEventListener("click", () => { selectedNode = i; renderPipe(); });
+    grid.appendChild(b);
+  });
+
+  document.querySelectorAll("#pipe-filters .btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#pipe-filters .btn").forEach((x) => x.classList.remove("btn-active"));
+      btn.classList.add("btn-active");
+      const f = btn.getAttribute("data-filter");
+      Array.from(grid.children).forEach((el, i) => {
+        el.classList.toggle("dim", f !== "all" && NODES[i].group !== f);
+      });
+    });
+  });
+
+  function renderPipe() {
+    Array.from(grid.children).forEach((el, i) => el.classList.toggle("selected", i === selectedNode));
+    const n = NODES[selectedNode];
+    $("pipe-detail").innerHTML =
+      '<span class="badge badge-cyan">' + groupName[n.group] + '</span> <span class="badge badge-green">' + n.reuse + "</span>" +
+      "<h4 style='margin-top:10px'>" + (selectedNode + 1) + ". " + n.title + "</h4>" +
+      "<ul>" + n.points.map((p) => "<li><strong>" + p[0] + "：</strong>" + p[1] + "</li>").join("") + "</ul>";
+  }
+  renderPipe();
+
+  // ---------- Window simulator ----------
+  const T_TOTAL = 4.5, T_SLAP = 1.0;
+  let winPlaying = false, winClock = T_TOTAL, winRaf = 0;
+
+  function winParams() {
+    return {
+      W: parseFloat($("win-len").value),
+      hopMs: parseFloat($("win-hop").value),
+      strideMs: parseFloat($("win-stride").value),
+      conf: parseInt($("win-conf").value, 10)
+    };
+  }
+
+  function formatMs(ms) {
+    return ms >= 1000 ? (ms / 1000).toFixed(2) + " s" : Math.round(ms) + " ms";
+  }
+
+  function computeWindows(p) {
+    const list = [];
+    const hopS = p.hopMs / 1000;
+    let streak = 0, triggerAt = null, triggerIdx = -1;
+    for (let k = 0; ; k++) {
+      const start = k * hopS;
+      const end = start + p.W;
+      if (start >= T_TOTAL + 1) break;
+      // 简化可解释的模型分数：窗口包含主脉冲点得 0.90；只含尾音得 0.62；其余低分
+      let score = 0.06;
+      if (start <= T_SLAP && end >= T_SLAP + 0.015) score = 0.90;
+      else if (start < T_SLAP + 0.16 && end > T_SLAP) score = 0.62;
+      const qualifies = score >= 0.85;
+      streak = qualifies ? streak + 1 : 0;
+      const fired = (streak >= p.conf && triggerAt === null);
+      if (fired) { triggerAt = end; triggerIdx = list.length; }
+      list.push({ start, end, score, qualifies, fired });
+      if (start > 6.0) break;
+    }
+    return { list, triggerAt, triggerIdx };
+  }
+
+  function drawWindowSim() {
+    const { ctx, w, h } = setupCanvas($("win-canvas"), 300);
+    const P = palette();
+    const left = 48, right = w - 18, top = 24, waveH = 130, winTop = 182;
+    const xOf = (t) => left + (t / T_TOTAL) * (right - left);
+
+    // Grid & time ticks
+    ctx.font = "11px sans-serif";
+    ctx.fillStyle = P.muted;
+    ctx.strokeStyle = P.line;
+    ctx.lineWidth = 1;
+    for (let t = 0; t <= T_TOTAL; t += 0.5) {
+      const x = xOf(t);
+      ctx.beginPath(); ctx.moveTo(x, top - 6); ctx.lineTo(x, h - 24); ctx.stroke();
+      ctx.fillText(t.toFixed(1) + "s", x - 11, h - 8);
+    }
+
+    // Waveform with noise + impulse at T_SLAP
+    const midY = top + waveH / 2;
+    ctx.strokeStyle = P.blue;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    const steps = Math.floor(right - left);
+    for (let i = 0; i <= steps; i++) {
+      const t = (i / steps) * T_TOTAL;
+      let amp = 0.05 * Math.sin(i * 12.9898) * Math.cos(i * 0.37);
+      if (t >= T_SLAP) {
+        const dt = t - T_SLAP;
+        const burst = Math.exp(-dt / 0.012) * (dt < 0.05 ? 1 : 0.4) + 0.45 * Math.exp(-dt / 0.09);
+        amp += burst * Math.sin(dt * 2400) * 0.95;
+      }
+      const y = midY - amp * (waveH * 0.46);
+      if (i === 0) ctx.moveTo(xOf(t), y); else ctx.lineTo(xOf(t), y);
+    }
+    ctx.stroke();
+
+    // Slap start line
+    ctx.strokeStyle = P.rose;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(xOf(T_SLAP), top - 4); ctx.lineTo(xOf(T_SLAP), winTop + 70); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = P.rose;
+    ctx.fillText("拍桌 t=1.00s", xOf(T_SLAP) + 6, top + 8);
+
+    // Compute and draw windows up to timeline range (greedy interval lane assignment, no row overlap)
+    const p = winParams();
+    const res = computeWindows(p);
+    const visible = res.list.filter((win) => win.end <= T_TOTAL + 0.001 && win.start < T_TOTAL && win.end > 0);
+    const laneEnds = [];
+    visible.forEach((win) => {
+      let lane = laneEnds.findIndex((endT) => endT <= win.start + 1e-6);
+      if (lane === -1) { lane = laneEnds.length; laneEnds.push(0); }
+      laneEnds[lane] = win.end;
+      win._lane = lane;
+    });
+    const nLanes = Math.max(1, laneEnds.length);
+    const laneH = Math.min(14, 92 / nLanes);
+    const barH = Math.max(4, laneH - 3);
+
+    visible.forEach((win) => {
+      const y = winTop + win._lane * laneH;
+      const x1 = Math.max(left, xOf(win.start)), x2 = Math.min(right, xOf(win.end));
+      if (x2 <= left) return;
+      ctx.fillStyle = win.fired ? "rgba(110,231,168,0.42)" : (win.qualifies ? "rgba(77,227,209,0.34)" : "rgba(120,180,255,0.12)");
+      ctx.fillRect(x1, y, Math.max(2, x2 - x1), barH);
+      ctx.strokeStyle = win.qualifies ? P.cyan : P.line;
+      ctx.strokeRect(x1, y, Math.max(2, x2 - x1), barH);
+
+      // MFCC frame ticks inside window
+      const nFrames = Math.max(1, Math.floor((p.W * 1000 - p.strideMs * 2) / p.strideMs) + 1);
+      ctx.strokeStyle = P.amber;
+      ctx.globalAlpha = 0.5;
+      ctx.beginPath();
+      const stepDraw = Math.max(1, Math.ceil(nFrames / Math.max(4, Math.floor(x2 - x1))));
+      for (let f = 0; f < nFrames; f += stepDraw) {
+        const ft = win.start + (f * p.strideMs / 1000) + p.strideMs / 2000;
+        const fx = xOf(ft);
+        if (fx >= x1 && fx <= x2) { ctx.moveTo(fx, y + 1); ctx.lineTo(fx, y + barH - 1); }
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // Score label for wide enough bars (e.g. bird 2s windows) so confirmation chain is obvious
+      if (x2 - x1 > 95 && barH >= 9) {
+        ctx.font = "bold 11px monospace";
+        ctx.fillStyle = P.bg;
+        ctx.fillRect(x1 + 5, y - 1, 82, barH + 2);
+        ctx.fillStyle = win.qualifies ? P.cyan : P.muted;
+        ctx.fillText("score=" + win.score.toFixed(2), x1 + 8, y + barH - 2);
+      }
+    });
+
+    if (res.triggerAt !== null && res.triggerAt <= T_TOTAL) {
+      const trigWin = res.list[res.triggerIdx];
+      const ty = Math.min(h - 34, winTop + (trigWin ? trigWin._lane * laneH : 0));
+      const label = "触发! t=" + res.triggerAt.toFixed(2) + "s (延迟 " + ((res.triggerAt - T_SLAP) * 1000).toFixed(0) + "ms)";
+      ctx.font = "bold 12px sans-serif";
+      const tw = ctx.measureText(label).width;
+      const tx = Math.min(right - tw - 12, Math.max(left + 2, xOf(res.triggerAt) - tw - 10));
+      ctx.fillStyle = P.bg;
+      ctx.fillRect(tx - 4, ty - 3, tw + 8, 19);
+      ctx.strokeStyle = P.green;
+      ctx.strokeRect(tx - 4, ty - 3, tw + 8, 19);
+      ctx.fillStyle = P.green;
+      ctx.fillText(label, tx, ty + 11);
+    }
+
+    // Playhead cursor
+    if (winClock < T_TOTAL) {
+      const cx = xOf(winClock);
+      ctx.strokeStyle = P.cyan;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx, top - 8); ctx.lineTo(cx, h - 24); ctx.stroke();
+      ctx.lineWidth = 1;
+    }
+
+    // Stats
+    const nFrames = Math.max(1, Math.floor((p.W * 1000 - p.strideMs * 2) / p.strideMs) + 1);
+    const activeSec = 0.08; // 主要冲击有效时长近似 80ms
+    const purity = Math.min(100, (activeSec / p.W) * 100);
+    $("win-stat-dim").textContent = nFrames + " 帧 / " + (nFrames * 13) + " 维";
+    $("win-stat-purity").textContent = purity.toFixed(1) + "%";
+    const latMs = res.triggerAt !== null ? (res.triggerAt - T_SLAP) * 1000 : -1;
+    $("win-stat-latency").textContent = latMs >= 0 ? (latMs / 1000).toFixed(2) + " s（窗口攒满+确认）" : "永不触发（孤立脉冲断链漏报）";
+    $("win-stat-latency").style.color = latMs >= 0 ? P.green : P.rose;
+    $("win-stat-clock").textContent = winPlaying ? "推进中 " + winClock.toFixed(2) + "s" : (winClock < T_TOTAL ? "暂停于 " + winClock.toFixed(2) + "s" : "静态总览（点播放看推进）");
+  }
+
+  function updateWinLabels() {
+    $("win-len-val").textContent = parseFloat($("win-len").value).toFixed(2) + " s";
+    $("win-hop-val").textContent = formatMs(parseFloat($("win-hop").value));
+    $("win-stride-val").textContent = $("win-stride").value + " ms";
+    $("win-conf-val").textContent = $("win-conf").value + " 窗";
+  }
+
+  ["win-len", "win-hop", "win-stride", "win-conf"].forEach((id) => {
+    $(id).addEventListener("input", () => {
+      document.querySelectorAll("#win-presets .btn").forEach((x) => x.classList.remove("btn-active"));
+      $("win-presets").querySelector('[data-preset="custom"]').classList.add("btn-active");
+      winClock = T_TOTAL; winPlaying = false; cancelAnimationFrame(winRaf); $("win-play").textContent = "▶ 播放时间推进";
+      updateWinLabels(); drawWindowSim();
+    });
+  });
+
+  document.querySelectorAll("#win-presets .btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const preset = btn.getAttribute("data-preset");
+      document.querySelectorAll("#win-presets .btn").forEach((x) => x.classList.remove("btn-active"));
+      btn.classList.add("btn-active");
+      if (preset === "bird") {
+        $("win-len").value = "2.0"; $("win-hop").value = "2000"; $("win-stride").value = "20"; $("win-conf").value = "2";
+      } else if (preset === "pulse") {
+        $("win-len").value = "0.5"; $("win-hop").value = "100"; $("win-stride").value = "5"; $("win-conf").value = "1";
+      }
+      winClock = T_TOTAL; winPlaying = false; cancelAnimationFrame(winRaf); $("win-play").textContent = "▶ 播放时间推进";
+      updateWinLabels(); drawWindowSim();
+    });
+  });
+
+  $("win-play").addEventListener("click", () => {
+    if (winPlaying) {
+      winPlaying = false; cancelAnimationFrame(winRaf); $("win-play").textContent = "▶ 继续播放";
+      drawWindowSim(); return;
+    }
+    winPlaying = true;
+    if (winClock >= T_TOTAL) winClock = 0;
+    $("win-play").textContent = "⏸ 暂停";
+    let last = performance.now();
+    const step = (now) => {
+      if (!winPlaying) return;
+      winClock = Math.min(T_TOTAL, winClock + (now - last) / 1000 * 1.2);
+      last = now;
+      drawWindowSim();
+      if (winClock >= T_TOTAL) { winPlaying = false; $("win-play").textContent = "↻ 重新播放"; return; }
+      winRaf = requestAnimationFrame(step);
+    };
+    winRaf = requestAnimationFrame(step);
+  });
+
+  $("win-reset").addEventListener("click", () => {
+    winPlaying = false; winClock = T_TOTAL; cancelAnimationFrame(winRaf);
+    $("win-play").textContent = "▶ 播放时间推进"; drawWindowSim();
+  });
+
+  updateWinLabels();
+  drawWindowSim();
+
+  // ---------- CMVN + silence gate demo ----------
+  let cmvnSig = "noise";
+  function seededRand(seed) {
+    let s = seed >>> 0;
+    return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  }
+
+  function buildMfccMatrix(kind) {
+    const rows = 13, cols = 48;
+    const rnd = seededRand(kind === "noise" ? 11 : (kind === "slap" ? 22 : 33));
+    const m = [];
+    for (let r = 0; r < rows; r++) {
+      const row = [];
+      for (let c = 0; c < cols; c++) {
+        const base = r === 0 ? 4.5 : -1.2 / (r * 0.45 + 1);
+        let v = base + (rnd() - 0.5) * 0.7;
+        if (kind === "slap" && c >= 14 && c <= 21) {
+          const strength = Math.exp(-Math.abs(c - 16) / 2.2);
+          v += strength * (r % 2 === 0 ? 3.8 / (r * 0.25 + 1) : -3.2 / (r * 0.25 + 1));
+        } else if (kind === "speech") {
+          const syll = Math.sin(c * 0.55) > 0.1 ? 1 : 0.15;
+          v += syll * (Math.sin(c * 0.9 + r) * 1.4) / (r * 0.2 + 1);
+        }
+        row.push(v);
+      }
+      m.push(row);
+    }
+    return m;
+  }
+
+  function applyCmvn(m, enable) {
+    if (!enable) return m.map((r) => r.slice());
+    return m.map((row) => {
+      const mean = row.reduce((a, b) => a + b, 0) / row.length;
+      const varr = row.reduce((a, b) => a + (b - mean) * (b - mean), 0) / row.length;
+      const sd = Math.sqrt(varr) + 1e-6;
+      return row.map((v) => (v - mean) / sd);
+    });
+  }
+
+  function drawCmvn() {
+    const { ctx, w, h } = setupCanvas($("cmvn-canvas"), 240);
+    const P = palette();
+    const cmvnOn = $("cmvn-on").checked;
+    const raw = buildMfccMatrix(cmvnSig);
+    const mat = applyCmvn(raw, cmvnOn);
+    let vmin = Infinity, vmax = -Infinity;
+    mat.forEach((row) => row.forEach((v) => { vmin = Math.min(vmin, v); vmax = Math.max(vmax, v); }));
+    const span = Math.max(1e-6, vmax - vmin);
+
+    const left = 34, top = 22, cw = (w - left - 14) / 48, ch = (h - top - 34) / 13;
+    for (let r = 0; r < 13; r++) {
+      for (let c = 0; c < 48; c++) {
+        const n = (mat[r][c] - vmin) / span; // 0..1
+        const hue = (1 - n) * 225; // red high -> blue low
+        ctx.fillStyle = "hsl(" + hue.toFixed(0) + ", 75%, " + (38 + Math.abs(n - 0.5) * 30).toFixed(0) + "%)";
+        ctx.fillRect(left + c * cw, top + r * ch, Math.ceil(cw) - 1, Math.ceil(ch) - 1);
+      }
+      if (r % 4 === 0) {
+        ctx.fillStyle = P.muted; ctx.font = "10px monospace";
+        ctx.fillText("C" + r, 6, top + r * ch + 11);
+      }
+    }
+    ctx.fillStyle = P.muted; ctx.font = "11px sans-serif";
+    ctx.fillText("时间帧 →（48 帧示意窗口）   数值范围 [" + vmin.toFixed(2) + ", " + vmax.toFixed(2) + "]（已按色阶自适应显示）", left, h - 10);
+
+    const rms = parseFloat($("cmvn-rms").value), gate = parseFloat($("cmvn-gate").value);
+    const gated = rms < gate;
+    const verdict = $("cmvn-verdict"), tendency = $("cmvn-tendency");
+    verdict.textContent = gated ? "静音门控拦截，跳过模型" : "通过门控，送入模型";
+    verdict.style.color = gated ? P.green : P.amber;
+
+    let explains = [];
+    if (gated) {
+      tendency.textContent = "不运行 NN，按背景处理";
+      tendency.style.color = P.green;
+      explains.push("当前 window_rms=" + rms.toFixed(4) + " < 门控阈值 " + gate.toFixed(4) + "，直接省掉 MFCC 与推理开销，也避免底噪特征触发误判。");
+    } else {
+      tendency.textContent = "运行 MFCC + NN 推理";
+      tendency.style.color = P.cyan;
+      explains.push("当前 window_rms=" + rms.toFixed(4) + " ≥ 阈值 " + gate.toFixed(4) + "，执行推理（对应代码里 main/main.c:793 的分支逻辑）。");
+    }
+
+    if (cmvnSig === "noise") {
+      if (cmvnOn) {
+        explains.push("注意看左侧热力图：一段纯安静底噪经过 CMVN（减均值除标准差）后，被拉成和信号同等幅度的「零均值、单位方差」特征！");
+        if (!gated) explains.push("这就是危险点：如果不做静音门控，纯底噪的 CMVN 特征非常「饱满」，容易撞上模型学到的噪声/敲击边界。训练里要加足纯背景噪声样本，推理前要保留 window_rms 门控。");
+      } else {
+        explains.push("未开 CMVN 时，纯底噪的系数能量明显偏低；但开门 CMVN 是训练好的模型配置，训练和推理必须一致，不能单端关闭。");
+      }
+    } else if (cmvnSig === "slap") {
+      explains.push("拍桌信号在中间几帧有剧烈能量冲击，CMVN 后依然保留清晰的时间结构（局部异常帧突出），这正是模型可以学习的特征。");
+    } else {
+      explains.push("连续说话形成周期性成团的谱包络，和拍桌的「单帧突刺 + 快速衰减」结构不同。若说话误报多，多录说话负样本即可学到区别。");
+    }
+    $("cmvn-title").textContent = "13 维 MFCC 热力图（" + (cmvnOn ? "CMVN 已开启，接近 [-3, +3] 分布" : "未开 CMVN，含直流偏移与原始尺度") + "）";
+    $("cmvn-explain").innerHTML = explains.map((e) => "<li>" + e + "</li>").join("");
+  }
+
+  document.querySelectorAll(".cmvn-sig").forEach((b) => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll(".cmvn-sig").forEach((x) => x.classList.remove("btn-active"));
+      b.classList.add("btn-active");
+      cmvnSig = b.getAttribute("data-sig");
+      // 切换典型 RMS，便于观察门控差异
+      const presetsRms = { noise: 0.0008, slap: 0.045, speech: 0.012 };
+      $("cmvn-rms").value = String(presetsRms[cmvnSig]);
+      updateCmvnLabels(); drawCmvn();
+    });
+  });
+  function updateCmvnLabels() {
+    $("cmvn-rms-val").textContent = parseFloat($("cmvn-rms").value).toFixed(4);
+    $("cmvn-gate-val").textContent = parseFloat($("cmvn-gate").value).toFixed(4);
+  }
+  ["cmvn-on", "cmvn-rms", "cmvn-gate"].forEach((id) => $(id).addEventListener("input", () => { updateCmvnLabels(); drawCmvn(); }));
+  updateCmvnLabels();
+  drawCmvn();
+
+  // ---------- Leakage demo ----------
+  let leakMode = "group";
+  function renderLeak() {
+    const gridEl = $("leak-grid");
+    gridEl.innerHTML = "";
+    // 64 cells = 4 sessions × 16 cells. Overlap span ±4 cells (0.5s window / 0.1s hop).
+    let assignment = new Array(64);
+    if (leakMode === "random") {
+      const rnd = seededRand(2026);
+      const arr = [];
+      for (let i = 0; i < 64; i++) arr.push(i < 45 ? "tr" : (i < 55 ? "va" : "te")); // 45/10/9
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1));
+        const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+      }
+      assignment = arr;
+    } else {
+      for (let i = 0; i < 64; i++) assignment[i] = i < 48 ? "tr" : (i < 56 ? "va" : "te"); // session 0-2 train, 3 split val/test
+    }
+    const sameSessionNeighbor = (a, b) => a >= 0 && b >= 0 && a < 64 && b < 64 && Math.floor(a / 16) === Math.floor(b / 16) && Math.abs(a - b) <= 4;
+
+    let testCount = 0, leakedTest = 0, trainCount = 0, valCount = 0;
+    assignment.forEach((a, i) => {
+      if (a === "tr") trainCount++; else if (a === "va") valCount++; else testCount++;
+      let overlapsOtherSet = false;
+      for (let j = i - 4; j <= i + 4; j++) {
+        if (j === i || !sameSessionNeighbor(i, j)) continue;
+        if ((a === "te" && assignment[j] === "tr") || (a === "tr" && assignment[j] === "te")) overlapsOtherSet = true;
+      }
+      if (a === "te" && overlapsOtherSet) leakedTest++;
+      const div = document.createElement("div");
+      div.className = "leak-cell " + (a === "tr" ? "leak-tr" : (a === "va" ? "leak-va" : "leak-te")) + (overlapsOtherSet ? " overlap" : "");
+      div.textContent = (a === "tr" ? "训" : (a === "va" ? "验" : "测")) + "·S" + (Math.floor(i / 16) + 1);
+      div.title = "第 " + (i + 1) + " 个滑窗，所属录制批次 S" + (Math.floor(i / 16) + 1);
+      gridEl.appendChild(div);
+    });
+
+    $("leak-train").textContent = Math.round(trainCount / 64 * 100) + "%（" + trainCount + "/64）";
+    $("leak-vt").textContent = Math.round(valCount / 64 * 100) + "% / " + Math.round(testCount / 64 * 100) + "%";
+    const rate = testCount ? (leakedTest / testCount * 100) : 0;
+    $("leak-rate").textContent = rate.toFixed(1) + "%";
+    $("leak-verdict").textContent = leakMode === "random" ? "严重泄漏：测试集近乎背答案，高分不可信" : "0 泄漏：测试批次独立，分数反映真实泛化";
+    $("leak-verdict").style.color = leakMode === "random" ? palette().rose : palette().green;
+  }
+  document.querySelectorAll("#leak-btns .btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#leak-btns .btn").forEach((x) => x.classList.remove("btn-active"));
+      b.classList.add("btn-active");
+      leakMode = b.getAttribute("data-mode");
+      renderLeak();
+    });
+  });
+  renderLeak();
+
+  // ---------- Quant sandbox ----------
+  function updateQuant() {
+    const x = parseFloat($("q-x").value);
+    const scale = parseFloat($("q-scale").value);
+    const zp = parseInt($("q-zp").value, 10);
+    const rawQ = Math.round(x / scale) + zp;
+    const q = Math.max(-128, Math.min(127, rawQ));
+    const xHat = (q - zp) * scale;
+    const clipped = rawQ !== q;
+    $("q-x-val").textContent = x.toFixed(2);
+    $("q-scale-val").textContent = scale.toFixed(4);
+    $("q-zp-val").textContent = String(zp);
+    $("q-out-q").textContent = String(q);
+    $("q-out-x").textContent = xHat.toFixed(4);
+    $("q-out-err").textContent = (xHat - x >= 0 ? "+" : "") + (xHat - x).toFixed(4);
+    $("q-out-clip").textContent = clipped ? ("是（原值 " + rawQ + " 被截断）") : "否（在 [-128, 127] 内）";
+    $("q-out-clip").style.color = clipped ? palette().rose : palette().green;
+    $("q-formula").textContent =
+      "q_raw = round(" + x.toFixed(2) + " / " + scale.toFixed(2) + ") + (" + zp + ") = " + rawQ + "\n" +
+      "q     = clamp(q_raw, -128, 127) = " + q + "\n" +
+      "x̂     = (" + q + " - (" + zp + ")) × " + scale.toFixed(4) + " = " + xHat.toFixed(4);
+  }
+  ["q-x", "q-scale", "q-zp"].forEach((id) => $(id).addEventListener("input", updateQuant));
+  updateQuant();
+
+  // ---------- Threshold + cooldown simulator ----------
+  const PD_BASE = [
+    { t: 1200, kind: "slap", label: "拍桌", peak: 0.90 },
+    { t: 2100, kind: "clap", label: "拍手", peak: 0.76 },
+    { t: 3100, kind: "slap", label: "拍桌", peak: 0.88 },
+    { t: 5000, kind: "slap", label: "弱拍桌", peak: 0.66 },
+    { t: 6200, kind: "knock", label: "敲门/敲桌", peak: 0.71 },
+    { t: 7600, kind: "slap", label: "连拍1", peak: 0.89 },
+    { t: 7900, kind: "slap", label: "连拍2", peak: 0.91 },
+    { t: 9600, kind: "clap", label: "近拍手", peak: 0.83 },
+    { t: 11500, kind: "slap", label: "拍桌", peak: 0.92 },
+    { t: 13400, kind: "typing", label: "键盘", peak: 0.58 },
+    { t: 15200, kind: "slap", label: "远拍桌", peak: 0.74 },
+    { t: 17200, kind: "knock", label: "敲门", peak: 0.69 },
+    { t: 19000, kind: "slap", label: "拍桌", peak: 0.87 },
+    { t: 20500, kind: "clap", label: "拍手", peak: 0.73 },
+    { t: 22100, kind: "slap", label: "拍桌", peak: 0.90 }
+  ];
+  let pdEvents = PD_BASE.map((e) => Object.assign({}, e, { injected: false }));
+  let pdTime = 24000, pdPlaying = false, pdSpeed = 1, pdMode = "single", pdRaf = 0;
+
+  function pdScoreAt(tMs, events) {
+    // 0.5s 窗口右端位于 tMs：窗口覆盖 [tMs-500, tMs]。事件在窗内时分类器输出较高分，
+    // 事件接近窗口左边缘（快滑出窗口）时证据被截断，分数逐步回落。
+    let s = 0.03 + 0.015 * Math.sin(tMs * 0.013);
+    events.forEach((e) => {
+      const dt = tMs - e.t;
+      if (dt < 15 || dt > 450) return;
+      let factor = Math.min(1, (dt - 10) / 30);
+      if (dt > 280) factor *= Math.max(0.35, 1 - (dt - 280) / 220);
+      s = Math.max(s, e.peak * factor);
+    });
+    return Math.min(0.98, Math.max(0, s));
+  }
+
+  function simulatePd(untilMs) {
+    const th = parseFloat($("pd-th").value);
+    const cd = parseFloat($("pd-cd").value);
+    const sorted = pdEvents.slice().sort((a, b) => a.t - b.t);
+    const hops = [];
+    const triggers = [], suppressed = [];
+    let lastTrig = -1e9, votes = [];
+    for (let t = 0; t <= untilMs && t <= 26000; t += 100) {
+      const s = pdScoreAt(t, sorted);
+      hops.push({ t, s });
+      let pass = false;
+      if (pdMode === "single") {
+        pass = s >= th;
+      } else {
+        votes.push(s);
+        if (votes.length > 2) votes.shift();
+        pass = votes.length === 2 && Math.max(votes[0], votes[1]) >= th && Math.min(votes[0], votes[1]) >= th * 0.85;
+      }
+      if (pass) {
+        if (t - lastTrig >= cd) {
+          triggers.push({ t, score: s });
+          lastTrig = t;
+        } else {
+          suppressed.push({ t, s });
+        }
+      }
+    }
+
+    // 贪心归因：优先匹配尚未命中的拍桌事件（窗口 [s.t-30, s.t+320]），
+    // 已命中拍桌附近再次触发记为重复触发，与任何拍桌无关则记为误报。
+    const slaps = sorted.filter((e) => e.kind === "slap");
+    const matchedSlapIds = new Set();
+    let repeatTriggers = 0, fp = 0;
+    const attributed = [];
+    triggers.forEach((tr) => {
+      let best = null, bestDist = 1e9;
+      slaps.forEach((s) => {
+        if (matchedSlapIds.has(s.t)) return;
+        const d = Math.abs(tr.t - (s.t + 100));
+        if (tr.t >= s.t - 30 && tr.t <= s.t + 320 && d < bestDist) { best = s; bestDist = d; }
+      });
+      if (best) {
+        matchedSlapIds.add(best.t);
+        attributed.push({ tr, type: "tp", ev: best });
+        return;
+      }
+      let nearPrev = false;
+      slaps.forEach((s) => {
+        if (matchedSlapIds.has(s.t) && tr.t >= s.t - 30 && tr.t <= s.t + 500) nearPrev = true;
+      });
+      if (nearPrev) { repeatTriggers++; attributed.push({ tr, type: "repeat" }); }
+      else { fp++; attributed.push({ tr, type: "fp" }); }
+    });
+
+    const occurredSlaps = slaps.filter((s) => s.t + 320 <= untilMs);
+    const fn = occurredSlaps.filter((s) => !matchedSlapIds.has(s.t)).length;
+    return { hops, triggers, suppressed, attributed, tp: matchedSlapIds.size, occurred: occurredSlaps.length, fn, fp, repeatTriggers, totalSlaps: slaps.length };
+  }
+
+  function drawPd() {
+    const { ctx, w, h } = setupCanvas($("pd-canvas"), 296);
+    const P = palette();
+    const left = 44, right = w - 16, top = 30, bottom = h - 30;
+    const maxView = Math.max(24000, ...pdEvents.map((e) => e.t)) + 1000;
+    const xOf = (ms) => left + (ms / maxView) * (right - left);
+    const yOf = (s) => bottom - s * (bottom - top);
+
+    // Ground-truth event markers along bottom band (stagger close text labels on two lines)
+    ctx.font = "10px sans-serif";
+    pdEvents.slice().sort((a, b) => a.t - b.t).forEach((e, idx, arr) => {
+      const x = xOf(e.t);
+      ctx.fillStyle = e.kind === "slap" ? P.green : P.rose;
+      ctx.fillRect(x - 4, bottom + 4, 8, 4);
+      const closePrev = idx > 0 && (x - xOf(arr[idx - 1].t)) < 46;
+      ctx.fillText(e.label, x - 12, closePrev ? bottom + 26 : bottom + 15);
+    });
+
+    ctx.font = "11px sans-serif";
+    for (let s = 0; s <= maxView; s += 2000) {
+      const x = xOf(s);
+      ctx.strokeStyle = P.line; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke();
+      ctx.fillStyle = P.muted;
+      ctx.fillText((s / 1000).toFixed(0) + "s", x - 8, top - 8);
+    }
+    for (let yv = 0; yv <= 1.001; yv += 0.25) {
+      const y = yOf(yv);
+      ctx.strokeStyle = P.line;
+      ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke();
+      ctx.fillStyle = P.muted; ctx.fillText(yv.toFixed(2), 6, y + 4);
+    }
+
+    // Full score curve faint after playhead
+    const drawCurveRange = (t0, t1, color, width) => {
+      ctx.strokeStyle = color; ctx.lineWidth = width;
+      ctx.beginPath();
+      let first = true;
+      for (let t = t0; t <= t1; t += 50) {
+        const x = xOf(t), y = yOf(pdScoreAt(t, pdEvents));
+        if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y);
+      }
+      ctx.stroke(); ctx.lineWidth = 1;
+    };
+    drawCurveRange(0, maxView, P.blue + "33", 1.2);
+    drawCurveRange(0, Math.min(pdTime, maxView), P.blue, 1.8);
+
+    // Threshold line
+    const th = parseFloat($("pd-th").value);
+    ctx.strokeStyle = P.cyan; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(left, yOf(th)); ctx.lineTo(right, yOf(th)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = P.cyan; ctx.fillText("阈值 " + th.toFixed(2), right - 62, yOf(th) - 5);
+
+    const res = simulatePd(pdTime);
+
+    // Suppressed dots (amber) on curve
+    res.suppressed.forEach((p) => {
+      ctx.fillStyle = P.amber;
+      ctx.beginPath(); ctx.arc(xOf(p.t), yOf(p.s), 2.4, 0, Math.PI * 2); ctx.fill();
+    });
+
+    // Vote pending indicators (violet) — first hop in a qualifying pair before second hop
+    if (pdMode === "vote") {
+      for (let i = 1; i < res.hops.length; i++) {
+        const a = res.hops[i - 1].s, b = res.hops[i].s;
+        if (Math.max(a, b) >= th && Math.min(a, b) >= th * 0.85) {
+          ctx.fillStyle = P.violet;
+          ctx.fillRect(xOf(res.hops[i - 1].t) - 1.5, yOf(a) - 1.5, 3, 3);
+        }
+      }
+    }
+
+    // Triggers vertical lines colored by outcome
+    res.attributed.forEach((item) => {
+      const x = xOf(item.tr.t);
+      ctx.strokeStyle = item.type === "tp" ? P.green : (item.type === "fp" ? P.rose : P.amber);
+      ctx.lineWidth = item.type === "tp" ? 2 : 1.6;
+      ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke();
+      ctx.lineWidth = 1;
+    });
+
+    // Playhead cursor
+    ctx.strokeStyle = P.text; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(xOf(pdTime), top - 4); ctx.lineTo(xOf(pdTime), bottom); ctx.stroke();
+    ctx.lineWidth = 1;
+
+    $("pd-stat-tp").textContent = res.tp + " / " + res.occurred + "（共 " + res.totalSlaps + " 次）";
+    $("pd-stat-fn").textContent = String(res.fn) + (res.repeatTriggers > 0 ? "（另有重复触发 " + res.repeatTriggers + " 次）" : "");
+    $("pd-stat-fp").textContent = String(res.fp);
+    $("pd-stat-sup").textContent = String(res.suppressed.length) + " 个 hop";
+  }
+
+  function pdTickLabels() {
+    $("pd-th-val").textContent = parseFloat($("pd-th").value).toFixed(2);
+    $("pd-cd-val").textContent = $("pd-cd").value + " ms";
+  }
+  ["pd-th", "pd-cd"].forEach((id) => $(id).addEventListener("input", () => { pdTickLabels(); drawPd(); }));
+  document.querySelectorAll(".pd-mode").forEach((b) => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll(".pd-mode").forEach((x) => x.classList.remove("btn-active"));
+      b.classList.add("btn-active"); pdMode = b.getAttribute("data-mode"); drawPd();
+    });
+  });
+
+  function stopPd() { pdPlaying = false; cancelAnimationFrame(pdRaf); $("pd-play").textContent = "▶ 播放"; }
+  $("pd-play").addEventListener("click", () => {
+    if (pdPlaying) { stopPd(); return; }
+    pdPlaying = true;
+    if (pdTime >= 24000) pdTime = 0;
+    $("pd-play").textContent = "⏸ 暂停";
+    let last = performance.now();
+    const step = (now) => {
+      if (!pdPlaying) return;
+      pdTime = Math.min(24000, pdTime + (now - last) * pdSpeed);
+      last = now;
+      drawPd();
+      if (pdTime >= 24000) { stopPd(); return; }
+      pdRaf = requestAnimationFrame(step);
+    };
+    pdRaf = requestAnimationFrame(step);
+  });
+  $("pd-reset").addEventListener("click", () => {
+    stopPd(); pdEvents = PD_BASE.map((e) => Object.assign({}, e, { injected: false })); pdTime = 24000; drawPd();
+  });
+  $("pd-speed").addEventListener("click", () => {
+    pdSpeed = pdSpeed === 1 ? 2 : (pdSpeed === 2 ? 4 : 1);
+    $("pd-speed").textContent = pdSpeed + "× 速度";
+  });
+  document.querySelectorAll("[data-inject]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const kind = b.getAttribute("data-inject");
+      const base = pdTime >= 23500 ? 200 : pdTime;
+      const item = kind === "slap" ? { t: base + 100, kind: "slap", label: "拍桌", peak: 0.90 }
+        : kind === "weak" ? { t: base + 100, kind: "slap", label: "弱拍", peak: 0.68 }
+        : { t: base + 100, kind: "clap", label: "拍手", peak: 0.76 };
+      pdEvents.push(Object.assign(item, { injected: true }));
+      drawPd();
+    });
+  });
+  pdTickLabels();
+  drawPd();
+
+  // ---------- Bring-up checklist (persisted) ----------
+  const CHECKS = [
+    "新增 APP_MODE_PULSE_CLASSIFY = 3 并更新 app_mode.h 合法性判断",
+    "用目标板 ES7210 录制 48kHz 多位置/多力度拍桌与硬负样本 WAV",
+    "处理 tools/capture_doa_stream.py 的 winsound Mac 兼容（如使用该脚本）",
+    "Python 离线复现 12 抽头 FIR + 3:1 抽取与 AGC，输出 16k 切片",
+    "按录制轮次/日期/位置分组切分 train/val/test（不按重叠切片随机切）",
+    "Mac 编译 C++ extract_mfcc_features 生成训练与代表集特征（不用 librosa 默认）",
+    "训练只用白名单算子的 Keras CNN（避开 GlobalAveragePooling2D / Lambda）",
+    "完成全整数 INT8 PTQ 并在 Python tf.lite.Interpreter 通过精度验收",
+    "pulse_int8.tflite 放入 main/ 并用 EMBED_FILES 嵌入（符号名确认无误）",
+    "脉冲构建移除 bird_ai/ei_inference.cpp（避免 extract_mfcc_features 重复符号）",
+    "实现 pulse_inference.cpp（输入 scale/zp 动态量化、常驻 interpreter 与 arena）",
+    "main.c 改为 16k 环形缓冲 + 100ms hop 快照 + 放大前 window_rms 静音门控",
+    "接入 pulse_decision（阈值 + 350ms 冷却）与 pulse_decision.c 主机单元测试",
+    "通过第 1~2 关（特征一致、INT8 输出一致）与第 3~4 关（长录音误报与真机闭环）"
+  ];
+  let checkState = new Array(CHECKS.length).fill(false);
+  try {
+    const saved = JSON.parse(localStorage.getItem("pulse-checklist") || "null");
+    if (Array.isArray(saved) && saved.length === CHECKS.length) checkState = saved.map(Boolean);
+  } catch (e) {}
+
+  function renderChecks() {
+    const box = $("check-list");
+    box.innerHTML = "";
+    let done = 0;
+    CHECKS.forEach((text, i) => {
+      if (checkState[i]) done++;
+      const lab = document.createElement("label");
+      lab.className = "check-item" + (checkState[i] ? " done" : "");
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = checkState[i];
+      cb.addEventListener("change", () => {
+        checkState[i] = cb.checked;
+        try { localStorage.setItem("pulse-checklist", JSON.stringify(checkState)); } catch (e) {}
+        renderChecks();
+      });
+      const span = document.createElement("span");
+      span.textContent = text;
+      lab.appendChild(cb); lab.appendChild(span);
+      box.appendChild(lab);
+    });
+    $("check-pct").textContent = done + " / " + CHECKS.length + "（" + Math.round(done / CHECKS.length * 100) + "%）";
+    $("check-bar").style.width = (done / CHECKS.length * 100) + "%";
+  }
+  $("check-reset").addEventListener("click", () => {
+    checkState = new Array(CHECKS.length).fill(false);
+    try { localStorage.removeItem("pulse-checklist"); } catch (e) {}
+    renderChecks();
+  });
+  renderChecks();
+
+  // ---------- Responsive redraw ----------
+  let resizeTimer = 0;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { drawWindowSim(); drawCmvn(); drawPd(); }, 100);
+  });
+})();
+</script>
+</body>
+</html>
